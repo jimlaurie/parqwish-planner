@@ -44,7 +44,7 @@ export default function AnalyticsGalleryPage() {
           <button type="button" onClick={() => router.push("/preview")}
             className="text-sm px-2 py-1 rounded cursor-pointer"
             style={{ color: "var(--color-text-muted)" }}>
-            ← Preview
+            ← Plan
           </button>
         </div>
 

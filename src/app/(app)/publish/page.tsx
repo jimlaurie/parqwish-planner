@@ -104,7 +104,7 @@ export default function PublishPage() {
             className="text-sm text-center max-w-sm mb-6"
             style={{ color: "var(--color-text-dim)" }}
           >
-            Start planning your trip in the Plan, Prepare, and Play phases to
+            Start your trip in Pick, Plan, Prepare and Play to
             see your recap here.
           </p>
         </div>

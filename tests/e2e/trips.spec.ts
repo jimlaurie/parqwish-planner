@@ -56,15 +56,16 @@ test.describe("east of UTC", () => {
 test.describe("the top bar's trip name opens Edit Trip and comes back", () => {
   test.beforeEach(async ({ page }) => { await seedTrip(page); });
 
-  test("from Plan: '← Plan', and Cancel returns to Plan", async ({ page }) => {
+  // /plan's label is Pick, /preview's is Plan (28 Nov 2026)
+  test("from Pick: '← Pick', and Cancel returns to Pick", async ({ page }) => {
     await page.goto("/plan");
     await page.getByRole("link", { name: "Edit trip: Test Trip" }).click();
     await expect(page).toHaveURL(/\/trip\?id=trip_test&from=%2Fplan$/);
-    await page.getByRole("button", { name: "← Plan" }).click();
+    await page.getByRole("button", { name: "← Pick" }).click();
     await expect(page).toHaveURL(/\/plan$/);
   });
 
-  test("from Preview: Save returns to Preview", async ({ page }) => {
+  test("from Plan: Save returns to Plan", async ({ page }) => {
     await page.goto("/preview");
     await page.getByRole("link", { name: "Edit trip: Test Trip" }).click();
     await page.locator("#general input").first().fill("Test Trip Renamed");

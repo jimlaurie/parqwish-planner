@@ -52,6 +52,7 @@ export async function seedTrip(page: Page, data: Record<string, unknown[]> = SEE
     db.close();
     localStorage.setItem("parqwish-store", JSON.stringify({ state: { currentTripId: "trip_test", currentUserId: "user_primary", themePreference: "dark", cloudSyncEnabled: false }, version: 0 }));
     localStorage.setItem("pwa-install-dismissed", "1");
+    localStorage.setItem("pwa-rename-notice-dismissed", "1"); // checked in nav-names.spec.ts
   }, data);
   await page.reload();
 }

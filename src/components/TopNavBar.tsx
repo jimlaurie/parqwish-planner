@@ -52,8 +52,9 @@ interface PhaseLink {
 
 const PHASE_LINKS: PhaseLink[] = [
   { id: "home", label: "Home", icon: "\u{1F3E0}", href: "/", accent: "var(--color-gold)", requiresTrip: false },
-  { id: "plan", label: "Plan", icon: "⭐", href: "/plan", accent: "var(--color-accent-plan)", requiresTrip: true, hint: "Gather your wishes" },
-  { id: "preview", label: "Preview", icon: "\u{1F5D3}️", href: "/preview", accent: "var(--color-accent-preview)", requiresTrip: true, hint: "Lay out each day" },
+  // Labels, not routes (28 Nov 2026): /plan is Pick, /preview is Plan
+  { id: "plan", label: "Pick", icon: "⭐", href: "/plan", accent: "var(--color-accent-plan)", requiresTrip: true, hint: "Pick your wishes" },
+  { id: "preview", label: "Plan", icon: "\u{1F5D3}️", href: "/preview", accent: "var(--color-accent-preview)", requiresTrip: true, hint: "Plan your day" },
   { id: "prepare", label: "Prepare", icon: "\u{1F392}", href: "/prepare", accent: "var(--color-accent-prepare)", requiresTrip: true, hint: "Pack and get ready" },
   { id: "play", label: "Play", icon: "\u{1F4F2}", href: "/play", accent: "var(--color-accent-play)", requiresTrip: false, hint: "Send your plan to your phone and keep your group in sync" },
   { id: "publish", label: "Publish", icon: "\u{1F4F8}", href: "/publish", accent: "var(--color-accent-publish)", requiresTrip: true, hint: "Relive the trip" },

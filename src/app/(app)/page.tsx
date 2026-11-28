@@ -36,8 +36,8 @@ interface PortalConfig {
 }
 
 const PORTALS: PortalConfig[] = [
-  { phase: "plan", href: "/plan", label: "Plan", description: "Gather your wishes for your day", accent: "var(--color-accent-plan)", art: () => import("@/components/home/illustrations/generated/plan") },
-  { phase: "preview", href: "/preview", label: "Preview", description: "Your day-of guide and itinerary", accent: "var(--color-accent-preview)", art: () => import("@/components/home/illustrations/generated/preview") },
+  { phase: "plan", href: "/plan", label: "Pick", description: "Pick your wishes for the trip", accent: "var(--color-accent-plan)", art: () => import("@/components/home/illustrations/generated/plan") },
+  { phase: "preview", href: "/preview", label: "Plan", description: "Plan your day, hour by hour", accent: "var(--color-accent-preview)", art: () => import("@/components/home/illustrations/generated/preview") },
   { phase: "prepare", href: "/prepare", label: "Prepare", description: "Pack your bags and get ready", accent: "var(--color-accent-prepare)", art: () => import("@/components/home/illustrations/generated/prepare") },
   { phase: "play", href: "/play", label: "Play", description: "Send your plan to your phone", accent: "var(--color-accent-play)", art: () => import("@/components/home/illustrations/generated/play") },
   { phase: "publish", href: "/publish", label: "Publish", description: "Relive the trip: photos, stats, trail", accent: "var(--color-accent-publish)", art: () => import("@/components/home/illustrations/generated/publish") },

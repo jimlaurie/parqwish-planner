@@ -396,7 +396,7 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
   item: ParkDataItem;
   insight?: RideInsight;
   paidQueue: string;
-  /** Another resort, browsed before trips can include it: no + Plan */
+  /** Another resort, browsed before trips can include it: no + Pick */
   browseOnly: boolean;
   alreadyAdded: boolean;
   /** Other people on the trip who already have this in their plan, e.g. "Dana, Sam". */
@@ -410,7 +410,7 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
   const tab = TABS.find((t) => t.id === item.type);
   return (
     <div>
-      {/* Clickable row — clicking anywhere except the + Plan button toggles the detail */}
+      {/* Clickable row — clicking anywhere except the + Pick button toggles the detail */}
       <div
         role="button"
         tabIndex={0}
@@ -460,7 +460,7 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
           )}
         </div>
 
-        {/* Right side: Plan button + expand chevron */}
+        {/* Right side: + Pick button + expand chevron */}
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {browseOnly ? null : alreadyAdded ? (
             <div className="flex items-center gap-1">
@@ -471,13 +471,13 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
                   color: ACCENT,
                 }}
               >
-                ✓ In Plan
+                ✓ Picked
               </span>
               <button
                 onClick={(e) => { e.stopPropagation(); onRemove(); }}
                 disabled={pending}
-                aria-label="Remove from plan"
-                title="Remove from plan"
+                aria-label="Remove from Pick"
+                title="Remove from Pick"
                 className="flex items-center justify-center w-5 h-5 rounded-full text-[11px]
                            cursor-pointer transition-all duration-150 hover:opacity-100 opacity-50
                            hover:scale-110 disabled:cursor-not-allowed disabled:hover:scale-100"
@@ -503,7 +503,7 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
                 opacity: pending ? 0.6 : 1,
               }}
             >
-              {pending ? "Adding…" : "+ Plan"}
+              {pending ? "Adding…" : "+ Pick"}
             </button>
           )}
           <span
@@ -650,7 +650,7 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
     return map;
   }, [allWishes]);
 
-  // "In Plan" is per person: a selection can be shared by several people on
+  // "Picked" (✓) is per person: a selection can be shared by several people on
   // the trip (shared/selection-owners.ts), so check the current person is one
   // of its owners, and list the others by name.
   const { addedParkDataIds, wantedByParkDataId } = useMemo(() => {

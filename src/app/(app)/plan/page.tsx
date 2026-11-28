@@ -126,7 +126,7 @@ export default function PlanPage() {
         className="px-4 text-lg font-bold mb-2"
         style={{ color: "var(--color-heading)" }}
       >
-        Plan
+        Pick
       </h2>
       <p
         className="px-4 text-xs mb-4"

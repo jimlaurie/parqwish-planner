@@ -5,7 +5,7 @@
 // someone to another site.
 
 const PAGE_LABELS: Record<string, string> = {
-  "": "Home", plan: "Plan", preview: "Preview", prepare: "Prepare", play: "Play", publish: "Publish", catalog: "Catalog",
+  "": "Home", plan: "Pick", preview: "Plan", prepare: "Prepare", play: "Play", publish: "Publish", catalog: "Catalog",
 };
 
 /** `from` if it's one of the app's own pages (and not the Edit Trip page), else null. */

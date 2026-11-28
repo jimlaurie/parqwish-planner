@@ -101,7 +101,7 @@ function ResortsField({ f }: { f: TripForm }) {
         })}
       </div>
       <p className="text-[11px] mt-1.5" style={{ color: "var(--color-text-dim)" }}>
-        The Plan&rsquo;s Park Catalog shows these resorts.
+        Pick&rsquo;s Park Catalog shows these resorts.
       </p>
     </div>
   );

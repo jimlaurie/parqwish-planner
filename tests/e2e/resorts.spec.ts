@@ -2,7 +2,7 @@
 // docs/multi-park-architecture.md §7a): Edit Trip's Resorts picker, the
 // header naming a trip's resorts, and the Plan page's Park Catalog showing
 // the trip's resorts: another resort's items read from its own files with
-// hidden ones left out, its paid line's name, + Plan for a resort the trip
+// hidden ones left out, its paid line's name, + Pick for a resort the trip
 // visits, and a failed load said as such. Skipped against a dev server
 // started without the flag.
 import { test, expect, type Page } from "@playwright/test";
@@ -59,7 +59,7 @@ test.afterEach(async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem("parqwish_catalog_resort")).catch(() => {});
 });
 
-test("A trip visiting Knott's: the Park Catalog offers its resorts, Knott's items with Fast Lane, + Plan adds one", async ({ page }) => {
+test("A trip visiting Knott's: the Park Catalog offers its resorts, Knott's items with Fast Lane, + Pick adds one", async ({ page }) => {
   const switcher = await openPlan(page);
   await expect(switcher.getByRole("button")).toHaveText(["Disneyland Resort", /Knott's Berry Farm/]); // not Universal
   await switcher.getByRole("button", { name: /Knott's Berry Farm/ }).click();
@@ -76,18 +76,18 @@ test("A trip visiting Knott's: the Park Catalog offers its resorts, Knott's item
   await expect(page.getByRole("heading", { name: /^Knott's Berry Farm ·/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Disneyland ·/ })).toHaveCount(0);
 
-  await ghost.getByRole("button", { name: "+ Plan" }).click();
-  await expect(ghost.getByText("✓ In Plan")).toBeVisible();
+  await ghost.getByRole("button", { name: "+ Pick" }).click();
+  await expect(ghost.getByText("✓ Picked")).toBeVisible();
   const added = (await rows<{ title: string; parkDataId?: string; park?: string; land?: string }>(page, "wishes")).find((w) => w.title === "GhostRider");
   expect(added).toMatchObject({ parkDataId: "knotts__ghostrider", park: "Knott's Berry Farm", land: "Ghost Town" });
 
-  // Remembered on the next visit, and Disneyland Resort comes back with + Plan
+  // Remembered on the next visit, and Disneyland Resort comes back with + Pick
   await page.reload();
   await expect(page.getByRole("group", { name: "Resort" }).getByRole("button", { name: /Knott's/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("group", { name: "Resort" }).getByRole("button", { name: "Disneyland Resort" }).click();
   await showResults(page);
   await expect(page.getByText("Space Mountain").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "+ Plan" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "+ Pick" }).first()).toBeVisible();
 });
 
 test("A resort whose files can't be read says so, rather than looking empty", async ({ page }) => {

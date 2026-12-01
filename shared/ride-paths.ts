@@ -10,17 +10,26 @@
 
 // ==================== TYPES ====================
 
-/** [latitude, longitude] */
+/** [latitude, longitude], for the maths here. */
 export type LatLng = [number, number];
+
+/** A point of a drawn path, as stored (Firestore can't hold arrays of arrays). */
+export interface PathPoint {
+  lat: number;
+  lng: number;
+}
 
 /** One ride's path, drawn in Admin. At least one of queue and ride. */
 export interface RidePath {
   /** Entrance → where you board. */
-  queue?: LatLng[];
+  queue?: PathPoint[];
   /** Board → get off (and out to the exit). None for a simulator. */
-  ride?: LatLng[];
+  ride?: PathPoint[];
   /** Typical ride (or show) time, minutes. */
   rideMinutes: number;
+  /** Where the line came from, and whether someone has checked it on the map. */
+  source?: "osm" | "traced" | "drawn";
+  checked?: boolean;
   updatedAt?: string;
 }
 
@@ -152,13 +161,19 @@ export function dropJumps<T extends TrailPoint>(points: readonly T[]): T[] {
 
 interface Zone { rideKey: string; park: string; rideId: string; lines: LatLng[][]; path: RidePath }
 
+/** A stored line as [lat, lng] pairs, skipping malformed points; [] when there's none. */
+export function lineOf(points: readonly PathPoint[] | undefined): LatLng[] {
+  if (!Array.isArray(points)) return [];
+  return points.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)).map((p) => [p.lat, p.lng]);
+}
+
 /** Every ride with a usable path, as a zone to test points against. */
 export function rideZones(paths: RidePathsByPark | null | undefined): Zone[] {
   const zones: Zone[] = [];
   for (const [park, rides] of Object.entries(paths ?? {})) {
     if (!rides || typeof rides !== "object") continue;
     for (const [rideId, path] of Object.entries(rides)) {
-      const lines = [path?.queue, path?.ride].filter((l): l is LatLng[] => Array.isArray(l) && l.length > 0);
+      const lines = [lineOf(path?.queue), lineOf(path?.ride)].filter((l) => l.length > 0);
       if (lines.length && path.rideMinutes >= 0) zones.push({ rideKey: `${park}/${rideId}`, park, rideId, lines, path });
     }
   }
@@ -167,15 +182,17 @@ export function rideZones(paths: RidePathsByPark | null | undefined): Zone[] {
 
 const zoneDistance = (p: TrailPoint, z: Zone) => Math.min(...z.lines.map((l) => metresToLine(at(p), l)));
 const isUnknown = (p: TrailPoint) => accuracyOf(p) > UNKNOWN_ACCURACY_M;
+/** In the zone, or close enough that the fix's own uncertainty reaches it. */
+const inZone = (p: TrailPoint, z: Zone) => zoneDistance(p, z) <= ZONE_M + accuracyOf(p);
 
 /** Index range [start, end] of the stay in zone z that starts at i, or null. Expects time order. */
 function stayFrom(points: readonly TrailPoint[], i: number, z: Zone): [number, number] | null {
-  if (isUnknown(points[i]) || zoneDistance(points[i], z) > ZONE_M) return null;
+  if (isUnknown(points[i]) || zoneDistance(points[i], z) > ZONE_M) return null; // a stay starts with a sound fix in the zone
   let last = i;
   let outside = 0;
   for (let j = i + 1; j < points.length; j++) {
     if (isUnknown(points[j])) continue;
-    if (zoneDistance(points[j], z) <= ZONE_M) { last = j; outside = 0; continue; }
+    if (inZone(points[j], z)) { last = j; outside = 0; continue; }
     if (++outside >= 2) break; // two sound fixes outside: you've left
   }
   return points[last].timestamp - points[i].timestamp >= MIN_STAY_MS ? [i, last] : null;
@@ -190,48 +207,58 @@ export function isNoisyStay(stay: readonly TrailPoint[]): boolean {
   return dropJumps(stay).length < stay.length;
 }
 
-/** The best stay starting at i across all zones: the longest; a ticked ride wins a tie within a minute. */
-function bestStayAt(points: readonly TrailPoint[], i: number, zones: Zone[], ticked: Set<string>) {
+/** The longest stay starting at i across the zones, or null. */
+function bestStayAt(points: readonly TrailPoint[], i: number, zones: Zone[]) {
   let best: { zone: Zone; range: [number, number] } | null = null;
   for (const zone of zones) {
     const range = stayFrom(points, i, zone);
-    if (!range) continue;
-    const span = points[range[1]].timestamp - points[i].timestamp;
-    const bestSpan = best ? points[best.range[1]].timestamp - points[i].timestamp : -1;
-    const near = Math.abs(span - bestSpan) < 60_000;
-    if (!best || (near ? ticked.has(zone.rideKey) && !ticked.has(best.zone.rideKey) : span > bestSpan)) best = { zone, range };
+    if (range && (!best || points[range[1]].timestamp > points[best.range[1]].timestamp)) best = { zone, range };
   }
   return best;
 }
 
-/**
- * The stays at rides that came out noisy, in time order and not overlapping.
- * `points` in time order; `tickedRides` ("park/rideId") only breaks ties
- * between neighbouring rides: ticks are often made later in a batch (§3b).
- */
-export function findRideStretches(
-  points: readonly TrailPoint[],
-  paths: RidePathsByPark | null | undefined,
-  tickedRides: readonly string[] = [],
-): RideStretch[] {
-  const zones = rideZones(paths);
-  if (!zones.length || points.length < 2) return [];
-  const ticked = new Set(tickedRides);
-  const stretches: RideStretch[] = [];
+/** Every noisy stay at the zones' rides, in time order and not overlapping. */
+function noisyStays(points: readonly TrailPoint[], zones: Zone[]): RideStretch[] {
+  const stays: RideStretch[] = [];
   for (let i = 0; i < points.length; i++) {
-    const best = bestStayAt(points, i, zones, ticked);
+    const best = bestStayAt(points, i, zones);
     if (!best) continue;
     const [s, e] = best.range;
     if (isNoisyStay(points.slice(s, e + 1))) {
       const { rideKey, park, rideId } = best.zone;
-      stretches.push({
+      stays.push({
         rideKey, park, rideId, from: points[s].timestamp, to: points[e].timestamp,
         replacedPoints: e - s + 1, startIndex: s, endIndex: e,
       });
     }
     i = e; // a clean stay is kept as recorded, and not looked at again
   }
-  return stretches;
+  return stays;
+}
+
+/**
+ * The stays to draw as ride paths: only rides ticked that day ("park/rideId"),
+ * each at most once, at its stay that stands in for the most points. Any
+ * ride's zone overlaps walkways and dining, so without a tick a stay is just
+ * as likely a meal next door (Aug 9: 9 of 15 matches were wrong; design §3b).
+ * `points` in time order.
+ */
+export function findRideStretches(
+  points: readonly TrailPoint[],
+  paths: RidePathsByPark | null | undefined,
+  tickedRides: readonly string[],
+): RideStretch[] {
+  const ticked = new Set(tickedRides);
+  const zones = rideZones(paths).filter((z) => ticked.has(z.rideKey));
+  if (!zones.length || points.length < 2) return [];
+  const best = new Map<string, RideStretch>();
+  for (const stay of noisyStays(points, zones)) {
+    const kept = best.get(stay.rideKey);
+    const better = !kept || stay.replacedPoints > kept.replacedPoints
+      || (stay.replacedPoints === kept.replacedPoints && stay.to - stay.from > kept.to - kept.from);
+    if (better) best.set(stay.rideKey, stay);
+  }
+  return [...best.values()].sort((a, b) => a.from - b.from);
 }
 
 // ==================== DRAWING A STRETCH ====================
@@ -254,19 +281,20 @@ function timedLine(line: LatLng[], from: number, to: number, rideKey: string): S
  */
 export function ridePathPoints(path: RidePath, rideKey: string, from: number, to: number): ShownPoint[] {
   if (!(to >= from)) throw new Error("ridePathPoints: `to` must not be before `from`");
+  const queue = lineOf(path.queue), rideLine = lineOf(path.ride);
   const span = to - from;
-  const rideMs = Math.min(span * (path.queue?.length ? 0.9 : 1), Math.max(0, path.rideMinutes) * 60_000);
+  const rideMs = Math.min(span * (queue.length ? 0.9 : 1), Math.max(0, path.rideMinutes) * 60_000);
   const boardAt = to - rideMs;
   const out: ShownPoint[] = [];
-  if (path.queue?.length) out.push(...timedLine(path.queue, from, boardAt, rideKey));
-  if (path.ride?.length) {
-    const ride = timedLine(path.ride, boardAt, to, rideKey);
+  if (queue.length) out.push(...timedLine(queue, from, boardAt, rideKey));
+  if (rideLine.length) {
+    const ride = timedLine(rideLine, boardAt, to, rideKey);
     const last = out[out.length - 1];
     const joins = last && last.latitude === ride[0].latitude && last.longitude === ride[0].longitude;
     out.push(...(joins ? ride.slice(1) : ride)); // the queue usually ends where the ride starts
   }
-  else if (path.queue?.length) {
-    const end = path.queue[path.queue.length - 1];
+  else if (queue.length) {
+    const end = queue[queue.length - 1];
     out.push({ latitude: end[0], longitude: end[1], timestamp: to, source: "ride-path", rideKey });
   }
   return out;
@@ -281,16 +309,17 @@ export interface TrailForDisplay {
 
 /**
  * The trail to draw: in time order, jumps dropped, and (unless turned off)
- * each noisy ride stay replaced by that ride's path.
+ * each ticked ride's noisy stay replaced by that ride's path.
  */
 export function trailForDisplay<T extends TrailPoint>(
   recorded: readonly T[],
   paths: RidePathsByPark | null | undefined,
   options: { useRidePaths?: boolean; tickedRides?: readonly string[] } = {},
 ): TrailForDisplay {
+  // Rides are only redrawn when ticked that day (findRideStretches)
   const points = dropJumps(inTimeOrder(recorded));
   if (options.useRidePaths === false) return { points, stretches: [] };
-  const stretches = findRideStretches(points, paths, options.tickedRides);
+  const stretches = findRideStretches(points, paths, options.tickedRides ?? []);
   if (!stretches.length) return { points, stretches };
   const zones = new Map(rideZones(paths).map((z) => [z.rideKey, z.path]));
   const shown: ShownPoint[] = [];

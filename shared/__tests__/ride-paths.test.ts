@@ -1,12 +1,14 @@
 import {
   dropJumps, findRideStretches, isVehicleStep, metresBetween, rideZones, ridePathPoints,
-  trailForDisplay, walkingMetres, type LatLng, type RidePathsByPark, type TrailPoint,
+  trailForDisplay, walkingMetres, type LatLng, type PathPoint, type RidePathsByPark, type TrailPoint,
 } from "../ride-paths";
 
 // A made-up ride near Tomorrowland: a 100 m queue going north, then a 200 m ride east.
 const QUEUE: LatLng[] = [[33.8110, -117.9180], [33.8119, -117.9180]];
 const RIDE: LatLng[] = [[33.8119, -117.9180], [33.8119, -117.91584]];
-const PATHS: RidePathsByPark = { disneyland: { "test-ride": { queue: QUEUE, ride: RIDE, rideMinutes: 4 } } };
+const stored = (line: LatLng[]): PathPoint[] => line.map(([lat, lng]) => ({ lat, lng }));
+const PATHS: RidePathsByPark = { disneyland: { "test-ride": { queue: stored(QUEUE), ride: stored(RIDE), rideMinutes: 4 } } };
+const TICKED = ["disneyland/test-ride"];
 const T0 = Date.UTC(2026, 7, 9, 18, 0, 0);
 const M_PER_DEG_LAT = 111_000;
 
@@ -43,8 +45,8 @@ describe("dropJumps", () => {
 });
 
 describe("rideZones", () => {
-  test("skips rides with no lines and junk entries", () => {
-    const zones = rideZones({ disneyland: { a: { rideMinutes: 3 }, b: { ride: RIDE, rideMinutes: 3 } }, junk: null as never });
+  test("skips rides with no usable lines and junk entries", () => {
+    const zones = rideZones({ disneyland: { a: { rideMinutes: 3 }, b: { ride: stored(RIDE), rideMinutes: 3 }, c: { queue: [{ lat: NaN, lng: 1 }], rideMinutes: 3 } }, junk: null as never });
     expect(zones.map((z) => z.rideKey)).toEqual(["disneyland/b"]);
     expect(rideZones(null)).toEqual([]);
   });
@@ -53,7 +55,7 @@ describe("rideZones", () => {
 describe("findRideStretches", () => {
   test("finds a noisy 10-minute stay at the ride", () => {
     const stay = wander([33.8114, -117.9180], 21, T0 + 20_000); // 10 minutes
-    const found = findRideStretches(dayAtRide(stay), PATHS);
+    const found = findRideStretches(dayAtRide(stay), PATHS, TICKED);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ rideKey: "disneyland/test-ride", park: "disneyland", rideId: "test-ride" });
     expect(found[0].to - found[0].from).toBeGreaterThanOrEqual(10 * 60_000);
@@ -61,27 +63,36 @@ describe("findRideStretches", () => {
 
   test("leaves a clean stay as recorded", () => {
     const stay = wander([33.8114, -117.9180], 21, T0 + 20_000, 4);
-    expect(findRideStretches(dayAtRide(stay), PATHS)).toEqual([]);
+    expect(findRideStretches(dayAtRide(stay), PATHS, TICKED)).toEqual([]);
   });
 
   test("ignores a noisy stay under three minutes", () => {
     const stay = wander([33.8114, -117.9180], 5, T0 + 20_000); // 2 minutes
-    expect(findRideStretches(dayAtRide(stay), PATHS)).toEqual([]);
+    expect(findRideStretches(dayAtRide(stay), PATHS, TICKED)).toEqual([]);
   });
 
   test("a wild fix far away doesn't end the stay", () => {
     const stay = wander([33.8114, -117.9180], 21, T0 + 20_000);
     stay[10] = { ...stay[10], latitude: 33.8150, accuracy: 2000 };
-    const found = findRideStretches(dayAtRide(stay), PATHS);
+    const found = findRideStretches(dayAtRide(stay), PATHS, TICKED);
     expect(found).toHaveLength(1);
     expect(found[0].to - found[0].from).toBeGreaterThanOrEqual(10 * 60_000);
   });
 
-  test("a ticked ride wins between two rides sharing the same ground", () => {
-    const twin: RidePathsByPark = { disneyland: { a: { queue: QUEUE, rideMinutes: 4 }, b: { queue: QUEUE, rideMinutes: 4 } } };
+  test("only a ride ticked that day is matched", () => {
+    const twin: RidePathsByPark = { disneyland: { a: { queue: stored(QUEUE), rideMinutes: 4 }, b: { queue: stored(QUEUE), rideMinutes: 4 } } };
     const trail = dayAtRide(wander([33.8114, -117.9180], 21, T0 + 20_000));
-    expect(findRideStretches(trail, twin)[0].rideKey).toBe("disneyland/a");
-    expect(findRideStretches(trail, twin, ["disneyland/b"])[0].rideKey).toBe("disneyland/b");
+    expect(findRideStretches(trail, twin, [])).toEqual([]);
+    expect(findRideStretches(trail, twin, ["disneyland/b"]).map((s) => s.rideKey)).toEqual(["disneyland/b"]);
+  });
+
+  test("one tick, one ride: the stay standing in for the most points", () => {
+    const first = wander([33.8114, -117.9180], 9, T0 + 20_000); // 4 minutes
+    const away = walk([33.8100, -117.9180], 6, { t0: T0 + 20_000 + 9 * 30_000, stepM: -12 });
+    const second = wander([33.8114, -117.9180], 21, T0 + 30 * 60_000); // 10 minutes
+    const found = findRideStretches([...first, ...away, ...second], PATHS, TICKED);
+    expect(found).toHaveLength(1);
+    expect(found[0].from).toBe(second[0].timestamp);
   });
 });
 
@@ -98,7 +109,7 @@ describe("ridePathPoints", () => {
   });
 
   test("a simulator walks the queue, then stays where you board", () => {
-    const pts = ridePathPoints({ queue: QUEUE, rideMinutes: 5 }, "k", T0, T0 + 15 * 60_000);
+    const pts = ridePathPoints({ queue: stored(QUEUE), rideMinutes: 5 }, "k", T0, T0 + 15 * 60_000);
     expect(pts.map((p) => [p.latitude, p.longitude])).toEqual([QUEUE[0], QUEUE[1], QUEUE[1]]);
     expect(pts[1].timestamp).toBe(T0 + 10 * 60_000);
   });
@@ -110,7 +121,7 @@ describe("ridePathPoints", () => {
   });
 
   test("refuses an end before the start", () => {
-    expect(() => ridePathPoints({ queue: QUEUE, rideMinutes: 1 }, "k", T0, T0 - 1)).toThrow();
+    expect(() => ridePathPoints({ queue: stored(QUEUE), rideMinutes: 1 }, "k", T0, T0 - 1)).toThrow();
   });
 });
 
@@ -118,7 +129,7 @@ describe("trailForDisplay", () => {
   const trail = dayAtRide(wander([33.8114, -117.9180], 21, T0 + 20_000));
 
   test("swaps the stay for the ride's path, in time order", () => {
-    const { points, stretches } = trailForDisplay(trail, PATHS);
+    const { points, stretches } = trailForDisplay(trail, PATHS, { tickedRides: TICKED });
     expect(stretches).toHaveLength(1);
     expect(points.filter((p) => p.source === "ride-path")).toHaveLength(3);
     expect(points.length).toBe(trail.length - stretches[0].replacedPoints + 3);
@@ -128,8 +139,8 @@ describe("trailForDisplay", () => {
 
   test("can be turned off, and leaves the recording alone", () => {
     const copy = JSON.stringify(trail);
-    expect(trailForDisplay(trail, PATHS, { useRidePaths: false }).stretches).toEqual([]);
-    trailForDisplay(trail, PATHS);
+    expect(trailForDisplay(trail, PATHS, { useRidePaths: false, tickedRides: TICKED }).stretches).toEqual([]);
+    trailForDisplay(trail, PATHS, { tickedRides: TICKED });
     expect(JSON.stringify(trail)).toBe(copy);
   });
 });
@@ -145,7 +156,7 @@ describe("walking distance", () => {
     const tram = walk([33.81, -117.918], 11, { t0: T0, everyS: 4, stepM: 25 }); // ~14 mph
     expect(isVehicleStep(tram[0], tram[1])).toBe(true);
     expect(walkingMetres(tram)).toBe(0);
-    const { points } = trailForDisplay(dayAtRide(wander([33.8114, -117.9180], 21, T0 + 20_000)), PATHS);
+    const { points } = trailForDisplay(dayAtRide(wander([33.8114, -117.9180], 21, T0 + 20_000)), PATHS, { tickedRides: TICKED });
     const ridePath = metresBetween(QUEUE[0], QUEUE[1]) + metresBetween(RIDE[0], RIDE[1]);
     expect(walkingMetres(points)).toBeLessThan(200 + ridePath / 2);
   });

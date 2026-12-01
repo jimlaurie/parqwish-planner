@@ -1,6 +1,6 @@
 import {
   dropJumps, findRideStretches, isVehicleStep, metresBetween, rideZones, ridePathPoints,
-  trailForDisplay, walkingMetres, type LatLng, type PathPoint, type RidePathsByPark, type TrailPoint,
+  rideKeyOf, tickedRideKeys, trailForDisplay, walkingMetres, type LatLng, type PathPoint, type RidePathsByPark, type TrailPoint,
 } from "../ride-paths";
 
 // A made-up ride near Tomorrowland: a 100 m queue going north, then a 200 m ride east.
@@ -164,5 +164,26 @@ describe("walking distance", () => {
   test("a fast step between poor fixes is not a vehicle", () => {
     const [a, b] = walk([33.81, -117.918], 2, { t0: T0, everyS: 4, stepM: 25, accuracy: 30 });
     expect(isVehicleStep(a, b)).toBe(false);
+  });
+});
+
+describe("ticked rides", () => {
+  const rides = { disneyland: { "rise-of-the-resistance": { name: "Star Wars: Rise of the Resistance" }, "indiana-jones": { name: "Indiana Jones™ Adventure" } } };
+
+  test("reads the catalog id, else matches the name", () => {
+    expect(rideKeyOf({ parkDataId: "disneyland__star-tours" })).toBe("disneyland/star-tours");
+    expect(rideKeyOf({ title: "Rise Of The Resistance", park: "disneyland" }, rides)).toBe("disneyland/rise-of-the-resistance");
+    expect(rideKeyOf({ title: "Indiana Jones Adventure" }, rides)).toBe("disneyland/indiana-jones");
+    expect(rideKeyOf({ title: "Resistance" }, rides)).toBeNull();
+  });
+
+  test("only completed rides, once each", () => {
+    const items = [
+      { itemType: "ride", completed: true, sourceId: "disneyland__star-tours" },
+      { itemType: "ride", completed: true, parkDataId: "disneyland__star-tours" },
+      { itemType: "ride", completed: false, sourceId: "disneyland__matterhorn" },
+      { itemType: "dining", completed: true, sourceId: "disneyland__cafe-orleans" },
+    ];
+    expect(tickedRideKeys(items)).toEqual(["disneyland/star-tours"]);
   });
 });

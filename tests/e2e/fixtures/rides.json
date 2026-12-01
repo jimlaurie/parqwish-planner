@@ -13,7 +13,9 @@
    "name": "Matterhorn Bobsleds",
    "land": "Fantasyland",
    "status": "closed",
-   "type": "Thrill"
+   "type": "Thrill",
+      "latitude": 33.8135,
+      "longitude": -117.9178
   }
  },
  "californiaadventure": {}

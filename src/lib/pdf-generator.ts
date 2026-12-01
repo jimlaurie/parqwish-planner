@@ -3,7 +3,8 @@ import db, { type DayItemRecord, type TripTrail, type User } from "@/lib/db";
 import { buildResortTrailSVG, type MapMarker, type LandOverlayFeature, type ResortTrailLine } from "./resort-map-svg";
 import { getAttractionCoords, type CoordMaps } from "./park-data";
 import { LAND_COORDINATES } from "./map-data";
-import { calcDistanceMiles, calcDurationMinutes } from "./trail-geo";
+import { calcDurationMinutes } from "./trail-geo";
+import { walkingMiles } from "./trail-ride-paths";
 import type { TrailTimeRanges } from "@/components/publish/TrailGallery";
 import { formatTime12 } from "./time-format";
 import { escapeHtml } from "./html-escape";
@@ -444,7 +445,7 @@ function dayTrailLines(
       name:   person.name,
       color:  byPerson ? person.color : SINGLE_PDF_TRAIL_COLOR,
       points: pts.map((p) => ({ lat: p.latitude, lng: p.longitude })),
-      stats:  { distanceMiles: calcDistanceMiles(pts), durationMinutes: calcDurationMinutes(pts), pointCount: pts.length },
+      stats:  { distanceMiles: walkingMiles(pts, null, []), durationMinutes: calcDurationMinutes(pts), pointCount: pts.length },
       range,
       userId: person.userId,
       mine:   person.mine,

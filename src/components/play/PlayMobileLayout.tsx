@@ -9,6 +9,14 @@ import ItemPool from "./ItemPool";
 import Timeline from "./Timeline";
 import TimelineTypeFilter from "./TimelineTypeFilter";
 import { DEFAULT_RESORT_ID, getResort } from "@shared/constants/resorts";
+import { useAppStore } from "@/lib/store";
+
+/** The items in the land(s) tapped on the map; all of them when none is. */
+export function itemsInLand(items: DayItemRecord[], land: string | string[] | null): DayItemRecord[] {
+  if (!land) return items;
+  const lands = new Set(Array.isArray(land) ? land : [land]);
+  return items.filter((i) => i.land != null && lands.has(i.land));
+}
 
 const ACCENT = "var(--color-accent-preview)";
 
@@ -55,6 +63,10 @@ export default function PlayMobileLayout({
   dayResort,
 }: PlayMobileLayoutProps) {
   const isDisneylandDay = !dayResort || dayResort === DEFAULT_RESORT_ID;
+  // A land tapped on the map narrows the Timeline to it, as on Pal's Home: on
+  // a phone the cards it would highlight are well below the map
+  const highlightedLand = useAppStore((s) => s.highlightedLand);
+  const timelineItems = isDisneylandDay ? itemsInLand(items, highlightedLand) : items;
   return (
     <div className="w-full flex flex-col" style={{ height: "calc(100vh - 200px - var(--mobile-tabbar-h))" }}>
       {/* SVG Park Map — always visible */}
@@ -96,7 +108,7 @@ export default function PlayMobileLayout({
           <div className="h-full flex flex-col overflow-hidden">
             <TimelineTypeFilter />
             <Timeline
-              items={items}
+              items={timelineItems}
               onToggleCompleted={onToggleCompleted}
               onEdit={onEdit}
               onRemove={onRemove}

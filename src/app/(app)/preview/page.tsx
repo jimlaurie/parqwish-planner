@@ -21,6 +21,7 @@ import type { CatalogSelection } from "@/components/play/CatalogPicker";
 import type { DayItemType } from "@shared/types/day-item";
 import { useUsers } from "@/hooks/use-users";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { useItemLands } from "@/hooks/use-item-lands";
 import { auth } from "@/lib/auth";
 import type { DayItemRecord } from "@/lib/db";
 import { DAY_ITEM_TYPE_ICONS } from "@shared/types/day-item";
@@ -202,6 +203,9 @@ export default function PreviewPage() {
     () => (timelineTypeFilter ? items.filter((i) => timelineTypeFilter.includes(i.itemType)) : items),
     [items, timelineTypeFilter]
   );
+  // Lands from park data where items have none, so the phone's map shows a
+  // badge for every item and a land tap finds them (desktop's map did already)
+  const shownItems = useItemLands(visibleItems);
 
   // DnD sensors
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
@@ -375,7 +379,7 @@ export default function PreviewPage() {
         {/* Layout: Desktop vs Mobile */}
         {isDesktop ? (
           <PlayDesktopLayout
-            items={visibleItems}
+            items={shownItems}
             poolItems={poolItems}
             poolLoading={poolLoading}
             selectedDate={selectedPlayDate}
@@ -392,7 +396,7 @@ export default function PreviewPage() {
           />
         ) : (
           <PlayMobileLayout
-            items={visibleItems}
+            items={shownItems}
             poolItems={poolItems}
             poolLoading={poolLoading}
             selectedDate={selectedPlayDate}

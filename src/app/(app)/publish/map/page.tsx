@@ -34,7 +34,9 @@ import { DAY_ITEM_TYPE_ICONS } from "@shared/types/day-item";
 import DayItemEditModal from "@/components/play/DayItemEditModal";
 import { useTripPhotos } from "@/hooks/use-trip-photos";
 import { getFirstThumbnail, getPhotos } from "@/lib/image-utils";
-import { calcDistanceMiles } from "@/lib/trail-geo";
+import { tickedRideKeys } from "@shared/ride-paths";
+import { useRidePaths } from "@/lib/ride-path-data";
+import { walkingMiles } from "@/lib/trail-ride-paths";
 import { trailPerson, comparePeople, usesPersonColors, lineColor, usersByIdMap, type TrailPerson } from "@/lib/trail-people";
 import type { TripMapMarker, TripPhotoMarker, MergedTrail, MergedTrailPoint, TrailLine } from "@/components/publish/TripMapView";
 import { datesBetween } from "@/lib/dates";
@@ -165,6 +167,13 @@ export default function TripMapPage() {
 
   const { items, updateItem, removeItem, toggleCompleted } = useDayItems(selectedDate);
 
+  // Ride paths: a ride ticked today whose stretch came out as GPS scribble is
+  // drawn along the ride instead (@shared/ride-paths); the toggle shows the recording
+  const allRidePaths = useRidePaths();
+  const [showRidePaths, setShowRidePaths] = useState(true);
+  const ridePaths = showRidePaths ? allRidePaths : null;
+  const tickedRides = useMemo(() => tickedRideKeys(items), [items]);
+
   // One trail row per recording person for the day.
   const dayTrails = useLiveQuery(
     () => currentTripId && selectedDate
@@ -230,8 +239,8 @@ export default function TripMapPage() {
     [people, byPerson]
   );
   const milesByTrailId = useMemo(
-    () => new Map((dayTrails ?? []).map((t) => [t.id, calcDistanceMiles([...t.points].sort((a, b) => a.timestamp - b.timestamp))])),
-    [dayTrails]
+    () => new Map((dayTrails ?? []).map((t) => [t.id, walkingMiles(t.points, ridePaths, tickedRides)])),
+    [dayTrails, ridePaths, tickedRides]
   );
 
   const fullDayRange = useMemo(
@@ -443,6 +452,14 @@ export default function TripMapPage() {
               style={{ backgroundColor: "var(--color-bg-card)", color: "var(--color-text-primary)", borderColor: "var(--color-border-input)" }}
             />
           </label>
+          {allRidePaths && tickedRides.length > 0 && (
+            <label className="flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: "var(--color-text-muted)" }}
+                   title="Where a ride you ticked today came out as GPS scribble, draw the ride's own path (dashed) instead">
+              <input type="checkbox" checked={showRidePaths} onChange={(e) => setShowRidePaths(e.target.checked)}
+                     data-testid="ride-paths-toggle" />
+              Ride paths
+            </label>
+          )}
           {isRangeFiltered && (
             <button type="button" onClick={() => setTimeRange(null)}
                     className="text-xs px-2 py-0.5 rounded cursor-pointer"
@@ -483,6 +500,8 @@ export default function TripMapPage() {
             onNearbyMarkerChange={setNearbyMarker}
             correctingPoint={correctingPoint}
             onCorrectPoint={handleCorrectPoint}
+            ridePaths={ridePaths}
+            tickedRides={tickedRides}
           />
         </div>
 

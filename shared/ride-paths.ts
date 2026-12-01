@@ -333,6 +333,60 @@ export function trailForDisplay<T extends TrailPoint>(
   return { points: shown, stretches };
 }
 
+// ==================== TICKED RIDES ====================
+
+/** What a ticked ride item needs to say which ride it was (a DayItem has these). */
+export interface TickedItemLike {
+  itemType?: string;
+  completed?: boolean;
+  parkDataId?: string;
+  sourceId?: string;
+  title?: string;
+  park?: string;
+}
+
+/** Ride names compared loosely: case, ™/®, punctuation and "Star Wars:"-style prefixes don't matter. */
+function nameKey(name: string): string {
+  return name.toLowerCase().replace(/[™®]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** True when `long` ends with `short` as whole words, and `short` is at least two words ("Rise of the Resistance"). */
+function endsWithWords(long: string, short: string): boolean {
+  return short.includes(" ") && long.endsWith(` ${short}`);
+}
+
+/**
+ * "park/rideId" for one ride item: from its catalog id ("disneyland__star-tours")
+ * or else by name against rides.json (`rides`: park → id → { name }).
+ */
+export function rideKeyOf(item: TickedItemLike, rides?: Record<string, Record<string, { name?: string }>>): string | null {
+  for (const id of [item.parkDataId, item.sourceId]) {
+    const m = typeof id === "string" ? /^([a-z_]+)__(.+)$/.exec(id) : null;
+    if (m) return `${m[1]}/${m[2]}`;
+  }
+  const title = item.title ? nameKey(item.title) : "";
+  if (!title || !rides) return null;
+  for (const [park, byId] of Object.entries(rides)) {
+    if (item.park && item.park !== park) continue;
+    for (const [rideId, r] of Object.entries(byId ?? {})) {
+      const name = r?.name ? nameKey(r.name) : "";
+      if (name && (name === title || endsWithWords(name, title) || endsWithWords(title, name))) return `${park}/${rideId}`;
+    }
+  }
+  return null;
+}
+
+/** The rides ticked among a day's items, as "park/rideId" (no repeats). */
+export function tickedRideKeys(items: readonly TickedItemLike[], rides?: Record<string, Record<string, { name?: string }>>): string[] {
+  const keys = new Set<string>();
+  for (const item of items) {
+    if (item.itemType !== "ride" || !item.completed) continue;
+    const key = rideKeyOf(item, rides);
+    if (key) keys.add(key);
+  }
+  return [...keys];
+}
+
 // ==================== WALKING DISTANCE ====================
 
 /** True for a step taken on a vehicle: fast, between two sound fixes (design §3b rule 3). */

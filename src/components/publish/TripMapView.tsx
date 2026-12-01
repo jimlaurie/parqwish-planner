@@ -492,8 +492,9 @@ export default function TripMapView({
               )}
               {/* Ticked rides drawn along their own path, dashed: the recording there was GPS scribble */}
               {line.rides.map((r) => r.drawn.length > 1 && (
-                <Polyline key={`ride-${r.key}`} positions={r.drawn}
-                  pathOptions={{ color: line.color, weight: 3, opacity: 0.95, dashArray: "6 6", lineCap: "round", lineJoin: "round", className: "trail-ride-path" }} />
+                // className as its own prop: react-leaflet applies pathOptions with setStyle, which ignores it
+                <Polyline key={`ride-${r.key}`} positions={r.drawn} className="trail-ride-path"
+                  pathOptions={{ color: line.color, weight: 3, opacity: 0.95, dashArray: "6 6", lineCap: "round", lineJoin: "round" }} />
               ))}
               {/* Start marker */}
               <CircleMarker

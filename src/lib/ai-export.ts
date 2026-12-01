@@ -12,7 +12,8 @@
 import JSZip from "jszip";
 import type { PublishData } from "@/hooks/use-publish-data";
 import type { TripTrail } from "@/lib/db";
-import { calcDistanceMiles, calcDurationMinutes } from "@/lib/trail-geo";
+import { calcDurationMinutes } from "@/lib/trail-geo";
+import { walkingMiles as trailWalkingMiles } from "@/lib/trail-ride-paths";
 
 // ==================== TYPES ====================
 
@@ -123,7 +124,7 @@ export function buildAIExportPackage(
     // naive sum has no way to know "walking" stopped and "driving" started).
     const dayTrails = trailsByDate.get(day.date) ?? [];
     const walkingMiles = dayTrails.length > 0
-      ? Math.round(dayTrails.reduce((sum, t) => sum + calcDistanceMiles(t.points), 0) * 10) / 10
+      ? Math.round(dayTrails.reduce((sum, t) => sum + trailWalkingMiles(t.points, null, []), 0) * 10) / 10
       : null;
     const walkingMinutes = dayTrails.length > 0
       ? Math.round(dayTrails.reduce((sum, t) => sum + calcDurationMinutes(t.points), 0))
@@ -146,7 +147,7 @@ export function buildAIExportPackage(
   });
 
   const totalMiles = trails.length > 0
-    ? Math.round(trails.reduce((sum, t) => sum + calcDistanceMiles(t.points), 0) * 10) / 10
+    ? Math.round(trails.reduce((sum, t) => sum + trailWalkingMiles(t.points, null, []), 0) * 10) / 10
     : null;
 
   const favoriteLand = Object.entries(landCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;

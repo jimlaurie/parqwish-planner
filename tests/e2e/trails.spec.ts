@@ -2,8 +2,12 @@
 // src/lib/trail-people.ts): two collaborators recording the same day under
 // "user_primary" are two trails, not one, and a collaborator's trail is
 // named and coloured as theirs, never as one of our own Trip Users.
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect } from "@playwright/test";
-import { seedTrip, SEED, TRIP_ID } from "./helpers";
+import { fakeParkData, seedTrip, SEED, TRIP_ID } from "./helpers";
+import { walkingMiles, splitTrailAtRides } from "../../src/lib/trail-ride-paths";
+import type { RidePathsByPark } from "../../shared/ride-paths";
 import { isSameRecording, legacyTrailRowId, trailDocId, trailRowId } from "../../src/lib/trail-ids";
 import { comparePeople, personKey, trailPerson, trailsForFilter, usesPersonColors } from "../../src/lib/trail-people";
 import type { TripTrail, User } from "../../src/lib/db";
@@ -92,4 +96,49 @@ test("two accounts' trails on the same day are both kept and shown", async ({ pa
     return all.map((t) => t.id).sort();
   });
   expect(stored).toEqual([`${TRIP_ID}__${DATE}__${FRIEND}__user_primary`, `${TRIP_ID}__${DATE}__${ME}__user_primary`]);
+});
+
+// ==================== RIDE PATHS ====================
+// A ride ticked that day whose stretch of the trail came out as GPS scribble
+// is drawn along the ride's path (dashed) and left out of walking distance
+// (shared/ride-paths.ts, src/lib/trail-ride-paths.ts).
+
+const RIDE_PATHS: RidePathsByPark = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "ridePaths.json"), "utf8"));
+const SPACE = "disneyland/space-mountain";
+
+/** Walk north to Space Mountain's queue, 10 minutes of poor fixes there, walk back south. */
+function dayAtSpaceMountain(): TripTrail {
+  const t0 = Date.parse(`${DATE}T18:00:00Z`);
+  const walk = (lat0: number, n: number, start: number, dir: number) => Array.from({ length: n }, (_, i) => ({
+    latitude: lat0 + (dir * i * 12) / 111_000, longitude: -117.918, timestamp: start + i * 10_000, accuracy: 4,
+  }));
+  const stay = Array.from({ length: 21 }, (_, i) => ({
+    latitude: 33.8114 + ((i % 2 ? 1 : -1) * 20) / 111_000, longitude: -117.918, timestamp: t0 + 20_000 + i * 30_000, accuracy: 40,
+  }));
+  const points = [...walk(33.81, 8, t0 - 80_000, 1), ...stay, ...walk(33.8105, 6, stay[20].timestamp + 10_000, -1)];
+  return { ...trail(ME, "user_primary", t0), points, pointCount: points.length };
+}
+
+test.describe("ride paths (pure)", () => {
+  test("a ticked ride's noisy stretch is split out, and its distance isn't walking", () => {
+    const t = dayAtSpaceMountain();
+    expect(splitTrailAtRides(t.points, RIDE_PATHS, []).rides).toHaveLength(0);
+    const split = splitTrailAtRides(t.points, RIDE_PATHS, [SPACE]);
+    expect(split.rides.map((r) => r.rideKey)).toEqual([SPACE]);
+    expect(split.segments).toHaveLength(2);
+    expect(walkingMiles(t.points, RIDE_PATHS, [SPACE])).toBeLessThan(walkingMiles(t.points, RIDE_PATHS, []));
+  });
+});
+
+test("the Trip Map draws a ticked ride along its path, and the toggle shows the recording", async ({ page }) => {
+  await fakeParkData(page);
+  const ticked = { ...SEED.dayItems[0], id: "di_space_ride", itemType: "ride", completed: true, completedAt: `${DATE}T19:00:00Z` };
+  await seedTrip(page, { ...SEED, dayItems: [ticked], trails: [dayAtSpaceMountain()] });
+  await page.goto("/publish/map");
+  await page.getByRole("button", { name: /Oct 15/ }).click();
+  const toggle = page.getByTestId("ride-paths-toggle");
+  await expect(toggle).toBeChecked();
+  await expect(page.locator("path.trail-ride-path")).toHaveCount(1);
+  await toggle.uncheck();
+  await expect(page.locator("path.trail-ride-path")).toHaveCount(0);
 });

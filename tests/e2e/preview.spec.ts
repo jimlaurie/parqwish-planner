@@ -1,6 +1,6 @@
 // Preview: showtimes when placing a show, and park hours under the date bar.
 import { test, expect, type Page } from "@playwright/test";
-import { seedTrip, fakeParkData, atParkTime, drag, dayItems } from "./helpers";
+import { seedTrip, fakeParkData, atParkTime, drag, dayItems, SEED } from "./helpers";
 
 async function openDay(page: Page, day: string) {
   await page.goto("/preview");
@@ -58,4 +58,25 @@ test.describe("when Storage can't be reached", () => {
     await expect(page.getByText(/couldn.t be loaded/)).toBeVisible();
     await expect(page.getByText(/aren.t posted yet/)).toHaveCount(0);
   });
+});
+
+// The phone's map (MiniParkMap): an item with no land of its own gets its
+// land from park data, so it has a badge, and tapping a land narrows the
+// Timeline to it, as on Pal's Home (src/lib/item-land.ts, PlayMobileLayout).
+test("On a phone, the map counts every item by land and a tap shows that land's", async ({ page }) => {
+  const NOW = 1_792_000_000_000;
+  const matterhorn = { id: "di_matterhorn", tripId: "trip_test", userId: "user_primary", date: "2026-10-15", scheduledTime: "11:00", sortOrder: 1, title: "Matterhorn Bobsleds", itemType: "ride", parkDataId: "disneyland__matterhorn-bobsleds", completed: false, createdAt: NOW, updatedAt: NOW };
+  await seedTrip(page, { ...SEED, dayItems: [...SEED.dayItems, matterhorn] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openDay(page, "10/15");
+  const fantasyland = page.locator('[data-testid="map-land"][data-land="Fantasyland"]');
+  await expect(fantasyland).toHaveAttribute("data-count", "1");
+  await expect(page.locator('[data-testid="map-land"][data-land="Tomorrowland"]')).toHaveAttribute("data-count", "1");
+  await page.getByRole("button", { name: /Timeline/ }).click();
+  await fantasyland.click();
+  await expect(page.getByText("Showing: Fantasyland")).toBeVisible();
+  await expect(page.getByText("Matterhorn Bobsleds")).toBeVisible();
+  await expect(page.getByText("Space Mountain")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show All" }).click();
+  await expect(page.getByText("Space Mountain")).toBeVisible();
 });

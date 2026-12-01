@@ -1,0 +1,12 @@
+{
+  "disneyland": {
+    "space-mountain": {
+      "queue": [{ "lat": 33.811, "lng": -117.918 }, { "lat": 33.8119, "lng": -117.918 }],
+      "ride": [{ "lat": 33.8119, "lng": -117.918 }, { "lat": 33.8119, "lng": -117.91584 }],
+      "rideMinutes": 4,
+      "source": "drawn",
+      "checked": true
+    }
+  },
+  "lastUpdated": "2026-10-15T08:00:00.000Z"
+}

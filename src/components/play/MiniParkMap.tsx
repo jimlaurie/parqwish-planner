@@ -214,6 +214,9 @@ export default function MiniParkMap({ items }: MiniParkMapProps) {
                 key={land.name}
                 onClick={() => handleLandClick(land.name)}
                 style={{ cursor: "pointer" }}
+                data-testid="map-land"
+                data-land={land.name}
+                data-count={count}
               >
                 {/* Land shape */}
                 <rect

@@ -22,7 +22,11 @@ import { getAttractionCoords, type CoordMaps } from "@/lib/park-data";
 import { auth, isSyncEnabled } from "@/lib/auth";
 import { useTrips } from "@/hooks/use-trips";
 import { deleteTrailRemote } from "@/lib/wish-sync";
-import { calcDistanceMiles, calcDurationMinutes } from "@/lib/trail-geo";
+import { calcDurationMinutes } from "@/lib/trail-geo";
+import { tickedRideKeys, trailForDisplay } from "@shared/ride-paths";
+import type { DayItemRecord } from "@/lib/db";
+import { useRidePaths } from "@/lib/ride-path-data";
+import { walkingMiles } from "@/lib/trail-ride-paths";
 import type { TrailMarker } from "./TrailMiniMap";
 
 const ACCENT = "var(--color-accent-publish)";
@@ -214,6 +218,22 @@ export default function TrailGallery({ onTimeRangesChange }: TrailGalleryProps) 
     return result;
   }, [coordMaps, completedItems]);
 
+  // Ride paths: each day's ticked rides' noisy stretches are drawn along the
+  // ride and left out of the walking distance (@shared/ride-paths)
+  const ridePaths = useRidePaths();
+  const tickedDayItems = useLiveQuery(
+    () => currentTripId
+      ? db.dayItems.where("tripId").equals(currentTripId).and((i: DayItemRecord) => i.itemType === "ride" && i.completed).toArray()
+      : Promise.resolve<DayItemRecord[]>([]),
+    [currentTripId],
+    [] as DayItemRecord[],
+  );
+  const tickedByDate = useMemo(() => {
+    const byDate = new Map<string, DayItemRecord[]>();
+    for (const item of tickedDayItems ?? []) byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
+    return new Map([...byDate].map(([date, items]) => [date, tickedRideKeys(items)]));
+  }, [tickedDayItems]);
+
   // Filtered trail objects (sorted points + recalculated stats), by trail id
   const filteredById = useMemo(() => {
     const result: Record<string, { trail: TripTrail; filteredPoints: TrailPoint[]; isFiltered: boolean }> = {};
@@ -225,20 +245,21 @@ export default function TrailGallery({ onTimeRangesChange }: TrailGalleryProps) 
       const isFiltered  = !!range && def
         ? range.from !== def.from || range.to !== def.to
         : false;
+      const ticked = tickedByDate.get(trail.date) ?? [];
       result[trail.id] = {
         isFiltered,
         filteredPoints: filtered,
         trail: {
           ...trail,
-          points:          filtered,
-          distanceMiles:   calcDistanceMiles(filtered),
+          points:          trailForDisplay(filtered, ridePaths, { tickedRides: ticked }).points.map((p) => ({ ...p, accuracy: p.accuracy ?? 0 })),
+          distanceMiles:   walkingMiles(filtered, ridePaths, ticked),
           durationMinutes: calcDurationMinutes(filtered),
           pointCount:      filtered.length,
         },
       };
     }
     return result;
-  }, [sorted, timeRanges]);
+  }, [sorted, timeRanges, ridePaths, tickedByDate]);
 
   // Miles and points add up everyone shown; time counts each day once (the
   // longest trail that day), since people out together share the same hours.

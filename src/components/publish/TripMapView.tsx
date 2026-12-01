@@ -28,6 +28,8 @@ import type { FlagResult } from "@/lib/trip-map-flags";
 import { findNearestMarkerAt } from "@/lib/trip-map-proximity";
 import ResortMask from "@/components/map/ResortMask";
 import { TRAIL_CASING_COLOR } from "@/lib/trail-people";
+import type { RidePathsByPark } from "@shared/ride-paths";
+import { splitTrailAtRides } from "@/lib/trail-ride-paths";
 
 const TRAIL_COLOR = "#FFA500";
 const FLAG_COLOR = "#F44336";
@@ -190,6 +192,8 @@ export default function TripMapView({
   onNearbyMarkerChange,
   correctingPoint,
   onCorrectPoint,
+  ridePaths = null,
+  tickedRides = [],
 }: {
   trail: MergedTrail | null;
   /** One entry per person shown; more than one draws dark edges under the (pale) person colours. */
@@ -202,6 +206,10 @@ export default function TripMapView({
   onNearbyMarkerChange?: (marker: TripMapMarker | null) => void;
   correctingPoint?: MergedTrailPoint | null;
   onCorrectPoint?: (lat: number, lng: number) => void;
+  /** Ride paths to draw ticked rides' noisy stretches along (null: as recorded). */
+  ridePaths?: RidePathsByPark | null;
+  /** The day's ticked rides, "park/rideId". */
+  tickedRides?: readonly string[];
 }) {
   const [landGeoJSON, setLandGeoJSON] = useState<GeoJsonObject | null>(null);
 
@@ -317,23 +325,33 @@ export default function TripMapView({
   // already a documented use of this view (see file header).
   const currentAbsoluteMs = sortedPoints.length > 0 ? sortedPoints[0].timestamp + elapsedMs : null;
 
+  // Each person's line split around ticked rides' noisy stretches, which are
+  // drawn along the ride's path instead (@/lib/trail-ride-paths).
+  const splitLines = useMemo(() => lines.map((line) => {
+    const pts = sortedPoints.filter((p) => p.sourceTrailId === line.id);
+    return { line, pts, ...splitTrailAtRides(pts, ridePaths, tickedRides) };
+  }), [lines, sortedPoints, ridePaths, tickedRides]);
+
   // Each person's own line, cut at the shared clock: drawn up to now, a dot
   // where they are while they're recording, an end mark once they've stopped.
-  const drawnLines = useMemo(() => lines.map((line) => {
-    const pts = sortedPoints.filter((p) => p.sourceTrailId === line.id);
-    const positions = pts.map((p) => [p.latitude, p.longitude] as [number, number]);
-    const t = currentAbsoluteMs ?? Infinity;
-    const doneCount = complete ? pts.length : pts.filter((p) => p.timestamp <= t).length;
+  const drawnLines = useMemo(() => splitLines.map(({ line, pts, segments, rides }) => {
+    const pos = (p: { latitude: number; longitude: number }) => [p.latitude, p.longitude] as [number, number];
+    const t = complete ? Infinity : currentAbsoluteMs ?? Infinity;
+    const upTo = (ps: readonly { latitude: number; longitude: number; timestamp: number }[]) => ps.filter((p) => p.timestamp <= t).map(pos);
+    const everything = [...segments.flat(), ...rides.flatMap((r) => r.points)].sort((a, b) => a.timestamp - b.timestamp);
+    const reached = everything.filter((p) => p.timestamp <= t);
     const last = pts[pts.length - 1];
     const finished = complete || (!!last && last.timestamp <= t);
     return {
       ...line,
-      positions,
-      drawn: positions.slice(0, doneCount),
-      dot: !finished && doneCount > 0 ? positions[doneCount - 1] : null,
-      end: finished && positions.length > 0 ? positions[positions.length - 1] : null,
+      positions: pts.map(pos),
+      segments: segments.map((seg) => seg.map(pos)),
+      drawnSegments: segments.map(upTo).filter((seg) => seg.length > 1),
+      rides: rides.map((r) => ({ key: r.rideKey, all: r.points.map(pos), drawn: upTo(r.points) })),
+      dot: !finished && reached.length > 0 ? pos(reached[reached.length - 1]) : null,
+      end: finished && pts.length > 0 ? pos(last) : null,
     };
-  }), [lines, sortedPoints, currentAbsoluteMs, complete]);
+  }), [splitLines, currentAbsoluteMs, complete]);
   const casing = lines.length > 1;
   const nearbyMarker = useMemo(
     () => findNearestMarkerAt(activePoint, currentAbsoluteMs, markers),
@@ -452,22 +470,31 @@ export default function TripMapView({
             <Fragment key={line.id}>
               {/* Ghost — the person's full path at low opacity, so the un-walked part stays visible during playback */}
               <Polyline
-                positions={line.positions}
+                positions={line.segments}
                 pathOptions={{ color: line.color, weight: 2, opacity: 0.3, lineCap: "round", lineJoin: "round" }}
               />
+              {line.rides.map((r) => (
+                <Polyline key={`ghost-${r.key}`} positions={r.all}
+                  pathOptions={{ color: line.color, weight: 2, opacity: 0.3, dashArray: "6 6", lineCap: "round", lineJoin: "round" }} />
+              ))}
               {/* Drawn portion, with a dark edge when several people share the map */}
-              {line.drawn.length > 1 && casing && (
+              {line.drawnSegments.length > 0 && casing && (
                 <Polyline
-                  positions={line.drawn}
+                  positions={line.drawnSegments}
                   pathOptions={{ color: TRAIL_CASING_COLOR, weight: 5.5, opacity: 0.45, lineCap: "round", lineJoin: "round" }}
                 />
               )}
-              {line.drawn.length > 1 && (
+              {line.drawnSegments.length > 0 && (
                 <Polyline
-                  positions={line.drawn}
+                  positions={line.drawnSegments}
                   pathOptions={{ color: line.color, weight: 3, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
                 />
               )}
+              {/* Ticked rides drawn along their own path, dashed: the recording there was GPS scribble */}
+              {line.rides.map((r) => r.drawn.length > 1 && (
+                <Polyline key={`ride-${r.key}`} positions={r.drawn}
+                  pathOptions={{ color: line.color, weight: 3, opacity: 0.95, dashArray: "6 6", lineCap: "round", lineJoin: "round", className: "trail-ride-path" }} />
+              ))}
               {/* Start marker */}
               <CircleMarker
                 center={line.positions[0]}

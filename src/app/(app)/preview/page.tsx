@@ -32,6 +32,7 @@ import PlayHeader from "@/components/play/PlayHeader";
 import DatePickerBar from "@/components/play/DatePickerBar";
 import ParkHoursLine from "@/components/play/ParkHoursLine";
 import DayWeatherLine from "@/components/weather/DayWeatherLine";
+import ParkAlertBanner from "@/components/play/ParkAlertBanner";
 import PlayDesktopLayout from "@/components/play/PlayDesktopLayout";
 import PlayMobileLayout from "@/components/play/PlayMobileLayout";
 import DayItemEditModal from "@/components/play/DayItemEditModal";
@@ -372,6 +373,9 @@ export default function PreviewPage() {
             {dayResort === DEFAULT_RESORT_ID && <DayWeatherLine date={selectedPlayDate} />}
           </>}
         />
+
+        {/* Changed hours or an alert from Admin for this day's resort; hidden when there are none */}
+        <ParkAlertBanner date={selectedPlayDate} resortId={dayResort ?? DEFAULT_RESORT_ID} />
 
         {/* The day's collection Wants and Trades (+ Day); hidden when there are none */}
         {COLLECTIONS_AVAILABLE && selectedPlayDate && <CollectionDayPanel date={selectedPlayDate} tripId={currentTrip.id} />}

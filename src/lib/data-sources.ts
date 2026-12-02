@@ -15,7 +15,7 @@ export type SourceKind = "live" | "bundled" | "deployed" | "cached" | "failed";
 
 export type SourceKey =
   | "parkData" | "shows" | "restaurants" | "showtimeHistory"
-  | "waitTimeStats" | "rideReliability" | "weatherForecast" | "weatherNormals" | "partnerBranding" | "ridePaths";
+  | "waitTimeStats" | "rideReliability" | "weatherForecast" | "weatherNormals" | "partnerBranding" | "ridePaths" | "parkAlerts";
 
 export interface DataSource {
   key: SourceKey;
@@ -38,6 +38,7 @@ export const SOURCE_LABELS: Record<SourceKey, string> = {
   weatherNormals: "Typical weather",
   partnerBranding: "Partner branding (from your partner link)",
   ridePaths: "Ride paths (for GPS trails)",
+  parkAlerts: "Park alerts (changed hours, closures)",
 };
 
 const sources = new Map<SourceKey, DataSource>();

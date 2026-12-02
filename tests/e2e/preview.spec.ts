@@ -80,3 +80,25 @@ test("On a phone, the map counts every item by land and a tap shows that land's"
   await page.getByRole("button", { name: "Show All" }).click();
   await expect(page.getByText("Space Mountain")).toBeVisible();
 });
+
+// Park alerts (data/parkAlerts.json, @shared/park-alerts): the day's alerts
+// for the day's resort show above the timeline; cancelled ones and other
+// resorts' don't, and an unreadable file shows nothing rather than old news.
+test("Park alerts show on their own days, urgent first", async ({ page }) => {
+  await openDay(page, "10/15");
+  const banner = page.getByTestId("park-alerts");
+  await expect(banner.getByRole("alert")).toContainText("Disneyland closes at 8 PM today because of weather");
+  await expect(banner).not.toContainText("A cancelled alert");
+  await expect(banner).not.toContainText("Another resort's alert");
+  await openDay(page, "10/16");
+  await expect(page.getByTestId("park-alerts")).toContainText("California Adventure now closes at 8 PM tomorrow");
+  await openDay(page, "10/17");
+  await expect(page.getByTestId("park-alerts")).toHaveCount(0);
+});
+
+test("With the live alerts unreadable, no banner shows", async ({ page }) => {
+  await fakeParkData(page, "blocked");
+  await openDay(page, "10/15");
+  await expect(page.getByText("Park hours", { exact: false }).first()).toBeVisible();
+  await expect(page.getByTestId("park-alerts")).toHaveCount(0);
+});

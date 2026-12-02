@@ -4,6 +4,7 @@
 // 13 s of a 27 s start-up for an account with 9 trips (1 Dec 2026).
 import { test, expect } from "@playwright/test";
 import { StartupStamps, sameAsPulled } from "../../src/lib/startup-stamps";
+import { isOlderEdit, shouldApplyRemote } from "../../shared/sync-helpers";
 
 const PUSHED = "2026-11-30T12:00:00.000Z";
 const before = Date.parse("2026-11-30T11:00:00Z");
@@ -47,4 +48,16 @@ test.describe("start-up stamps", () => {
     expect(sameAsPulled(pulled, { id: "w3", updatedAt: PUSHED })).toBe(false); // new since
     expect(sameAsPulled(undefined, { id: "w1", updatedAt: PUSHED })).toBe(false); // the download failed
   });
+});
+
+// A trip's wish mirror pushed late from an old copy used to win over the
+// catalog's newer edit, and the two swapped on every load (2 Dec 2026)
+test("a trip mirror never takes a wish back to an older edit", () => {
+  const catalog = { id: "w1", maxWaitTime: 30, updatedAt: "2026-11-28T22:14:15.784Z" };
+  const mirror = { id: "w1", updatedAt: Date.parse("2026-08-10T12:48:11.974Z") };
+  const mirrorPushed = "2026-12-02T02:14:32.847Z";
+  expect(shouldApplyRemote(catalog, mirrorPushed, mirror)).toBe(true); // the push time alone let it through
+  expect(isOlderEdit(mirror, catalog)).toBe(true);
+  expect(isOlderEdit({ updatedAt: "2026-11-29T00:00:00.000Z" }, catalog)).toBe(false);
+  expect(isOlderEdit({}, catalog)).toBe(false);
 });

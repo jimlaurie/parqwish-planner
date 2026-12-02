@@ -47,7 +47,7 @@ import { stampOwnerAccounts } from "@shared/selection-owners";
 import { INVITE_TTL_MS, type Trip, type TripMember } from "@shared/types/trip";
 import type { DayItemRecord } from "@shared/types/day-item";
 import type { PackingItem, TripPackingSelection } from "@shared/types/packing";
-import { shouldApplyRemote, shouldPushAtStartup, type RemoteStamp } from "@shared/sync-helpers";
+import { isOlderEdit, shouldApplyRemote, shouldPushAtStartup, type RemoteStamp } from "@shared/sync-helpers";
 import db, { type User, type TripTrail } from "./db";
 import { isSameRecording, legacyTrailRowId, trailDocId, trailRowId } from "./trail-ids";
 import { reassignRemovedUser } from "./reassign-user";
@@ -864,7 +864,8 @@ async function pullWishMirrorForTrip(tripId: string, uid: string, stamps?: Start
     const decrypted = await decrypt<Wish>(remote.encryptedPayload, tripKey);
     if (!decrypted) continue;
     const local = await db.wishes.get(remote.id);
-    if (shouldApplyRemote(local, remote.updatedAt, decrypted)) {
+    // Never an older edit than this browser's: a mirror pushed late from an old copy (isOlderEdit)
+    if (shouldApplyRemote(local, remote.updatedAt, decrypted) && !isOlderEdit(decrypted, local)) {
       await db.wishes.put({ ...decrypted, pendingSync: 0 } as Wish);
     }
   }
@@ -887,7 +888,7 @@ function subscribeToWishMirrorForTrip(tripId: string, uid: string, lost: (why: u
           const decrypted = await decrypt<Wish>(remote.encryptedPayload, key);
           if (!decrypted) continue;
           const local = await db.wishes.get(remote.id);
-          if (shouldApplyRemote(local, remote.updatedAt, decrypted)) {
+          if (shouldApplyRemote(local, remote.updatedAt, decrypted) && !isOlderEdit(decrypted, local)) {
             await db.wishes.put({ ...decrypted, pendingSync: 0 } as Wish);
           }
         }
@@ -954,33 +955,34 @@ export async function deleteTripUserRemote(user: User, uid: string): Promise<voi
  *   members who share a name, so we log and leave both sides as-is; the
  *   user can rename one profile to resolve it manually.
  * - Otherwise: create a new local user with the incoming id.
+ * Returns true when it wrote something here.
  */
-async function applyRemoteTripUser(remote: SyncedWishDoc, decrypted: SyncedTripUser | null): Promise<void> {
+async function applyRemoteTripUser(remote: SyncedWishDoc, decrypted: SyncedTripUser | null): Promise<boolean> {
   if (remote.deletedAt) {
-    if (remote.id === "user_primary") return;
+    if (remote.id === "user_primary") return false;
     const local = await db.users.get(remote.id);
-    if (!local) return; // already gone locally
-    if (!decrypted) return; // can't verify identity, skip for safety
+    if (!local) return false; // already gone locally
+    if (!decrypted) return false; // can't verify identity, skip for safety
 
     if (local.name.trim().toLowerCase() !== decrypted.name.trim().toLowerCase()) {
       console.warn(
         `[wish-sync] Trip user delete for "${decrypted.name}" (${remote.id}) doesn't match local name "${local.name}" — skipping to avoid deleting the wrong profile.`
       );
-      return;
+      return false;
     }
 
     // Same reassignment as a local removal; the device that removed them
     // pushes the saved items it changed
     await reassignRemovedUser(remote.id, auth.currentUser?.uid);
     await db.users.delete(remote.id);
-    return;
+    return true;
   }
 
-  if (!decrypted) return;
+  if (!decrypted) return false;
 
   const local = await db.users.get(decrypted.id);
   // The stored copy keeps the cloud's time (below), so the same copy is never applied twice
-  if (local && !shouldApplyRemote(local, remote.updatedAt, { name: decrypted.name, color: decrypted.color, role: decrypted.role })) return;
+  if (local && !shouldApplyRemote(local, remote.updatedAt, { name: decrypted.name, color: decrypted.color, role: decrypted.role })) return false;
 
   // The cloud copy's own time: stamping now made every downloaded profile
   // look like a local edit, which startSync then pushed back at every load
@@ -992,7 +994,7 @@ async function applyRemoteTripUser(remote: SyncedWishDoc, decrypted: SyncedTripU
       role: decrypted.role,
       updatedAt: remoteTime,
     });
-    return;
+    return true;
   }
 
   const allLocal = await db.users.toArray();
@@ -1003,12 +1005,12 @@ async function applyRemoteTripUser(remote: SyncedWishDoc, decrypted: SyncedTripU
     console.warn(
       `[wish-sync] Trip user "${decrypted.name}" (${decrypted.id}) collides by name with local user ${nameCollision.id} — skipping to avoid a duplicate profile.`
     );
-    return;
+    return false;
   }
 
   if (allLocal.length >= 6) {
     console.warn(`[wish-sync] Skipping synced trip user "${decrypted.name}" — already at the 6-user limit.`);
-    return;
+    return false;
   }
 
   await db.users.add({
@@ -1020,6 +1022,7 @@ async function applyRemoteTripUser(remote: SyncedWishDoc, decrypted: SyncedTripU
     updatedAt: remoteTime,
     syncedFromMobile: true,
   });
+  return true;
 }
 
 export async function pullTripUsers(uid: string, stamps?: Map<string, RemoteStamp>): Promise<void> {
@@ -1054,8 +1057,8 @@ function subscribeToTripUsers(uid: string, pulled?: ReadonlyMap<string, RemoteSt
             ? await decrypt<SyncedTripUser>(remote.encryptedPayload, key)
             : null;
           if (!remote.deletedAt && !decrypted) continue;
-          await applyRemoteTripUser(remote, decrypted);
-          console.log("[wish-sync] applied tripUser:", decrypted?.name ?? remote.id);
+          // Logged only when something was written (it said "applied" for every profile at each load)
+          if (await applyRemoteTripUser(remote, decrypted)) console.log("[wish-sync] applied tripUser:", decrypted?.name ?? remote.id);
         }
       } catch (err) {
         console.error("[wish-sync] tripUsers snapshot error:", err);
@@ -1739,7 +1742,8 @@ async function pullPackingItemMirrorForTrip(tripId: string, uid: string, stamps?
     const decrypted = await decrypt<PackingItem>(remote.encryptedPayload, tripKey);
     if (!decrypted) continue;
     const local = await db.packingItems.get(remote.id);
-    if (shouldApplyPackingItem(local, remote.updatedAt, decrypted)) {
+    // Never an older edit than this browser's: a mirror pushed late from an old copy (isOlderEdit)
+    if (shouldApplyPackingItem(local, remote.updatedAt, decrypted) && !isOlderEdit(decrypted, local)) {
       const mergedPhotoSets = decrypted.photoSets?.map((remote_set, idx) => ({
         ...remote_set,
         display: local?.photoSets?.[idx]?.display ?? remote_set.display,
@@ -1771,7 +1775,7 @@ function subscribeToPackingItemMirrorForTrip(tripId: string, uid: string, lost: 
           const decrypted = await decrypt<PackingItem>(remote.encryptedPayload, key);
           if (!decrypted) continue;
           const local = await db.packingItems.get(remote.id);
-          if (shouldApplyPackingItem(local, remote.updatedAt, decrypted)) {
+          if (shouldApplyPackingItem(local, remote.updatedAt, decrypted) && !isOlderEdit(decrypted, local)) {
             const mergedPhotoSets = decrypted.photoSets?.map((remote_set, idx) => ({
               ...remote_set,
               display: local?.photoSets?.[idx]?.display ?? remote_set.display,

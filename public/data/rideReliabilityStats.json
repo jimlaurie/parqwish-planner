@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-30T12:15:15.171Z",
+  "generatedAt": "2026-12-01T12:15:07.762Z",
   "windowDays": 90,
-  "windowStart": "2026-09-01",
-  "windowEnd": "2026-11-30",
+  "windowStart": "2026-09-02",
+  "windowEnd": "2026-12-01",
   "minBreakdownMinutes": 10,
   "minRecoveryEpisodes": 3,
   "minDaysOpen": 5,
@@ -11,16 +11,16 @@
       "rideName": "Roger Rabbit's Car Toon Spin",
       "park": "disneyland",
       "daysOpen": 90,
-      "daysWithBreakdown": 84,
-      "oddsOfBreakdownPct": 93.3,
-      "breakdownCount": 251,
-      "avgDowntimeMinutes": 42.7,
+      "daysWithBreakdown": 85,
+      "oddsOfBreakdownPct": 94.4,
+      "breakdownCount": 252,
+      "avgDowntimeMinutes": 42.8,
       "recovery": {
-        "episodeCount": 251,
-        "avgWaitBeforeDown": 27.8,
+        "episodeCount": 252,
+        "avgWaitBeforeDown": 27.9,
         "avgWaitRightAfterReopen": 17.7,
         "avgWaitPlus30min": 13.4,
-        "avgDropImmediate": 9.7,
+        "avgDropImmediate": 9.8,
         "avgDropPlus30min": 14.1
       }
     },
@@ -28,10 +28,10 @@
       "rideName": "Luigi's Rollickin' Roadsters",
       "park": "californiaadventure",
       "daysOpen": 89,
-      "daysWithBreakdown": 81,
-      "oddsOfBreakdownPct": 91,
-      "breakdownCount": 200,
-      "avgDowntimeMinutes": 56.5,
+      "daysWithBreakdown": 82,
+      "oddsOfBreakdownPct": 92.1,
+      "breakdownCount": 201,
+      "avgDowntimeMinutes": 60.4,
       "recovery": {
         "episodeCount": 200,
         "avgWaitBeforeDown": 18.3,
@@ -45,17 +45,17 @@
       "rideName": "Goofy's Sky School",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 78,
-      "oddsOfBreakdownPct": 86.7,
-      "breakdownCount": 183,
-      "avgDowntimeMinutes": 57.8,
+      "daysWithBreakdown": 79,
+      "oddsOfBreakdownPct": 87.8,
+      "breakdownCount": 190,
+      "avgDowntimeMinutes": 58,
       "recovery": {
-        "episodeCount": 183,
-        "avgWaitBeforeDown": 25.8,
-        "avgWaitRightAfterReopen": 19.5,
-        "avgWaitPlus30min": 13.2,
-        "avgDropImmediate": 6.1,
-        "avgDropPlus30min": 12.6
+        "episodeCount": 189,
+        "avgWaitBeforeDown": 25.5,
+        "avgWaitRightAfterReopen": 19.1,
+        "avgWaitPlus30min": 13.1,
+        "avgDropImmediate": 6.3,
+        "avgDropPlus30min": 12.5
       }
     },
     "disneyland__indiana-jones": {
@@ -64,32 +64,15 @@
       "daysOpen": 45,
       "daysWithBreakdown": 39,
       "oddsOfBreakdownPct": 86.7,
-      "breakdownCount": 104,
-      "avgDowntimeMinutes": 47.5,
+      "breakdownCount": 103,
+      "avgDowntimeMinutes": 47.7,
       "recovery": {
         "episodeCount": 103,
-        "avgWaitBeforeDown": 41.4,
-        "avgWaitRightAfterReopen": 36.4,
-        "avgWaitPlus30min": 26.7,
-        "avgDropImmediate": 4.6,
-        "avgDropPlus30min": 14.1
-      }
-    },
-    "disneyland__alice-in-wonderland": {
-      "rideName": "Alice in Wonderland",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 77,
-      "oddsOfBreakdownPct": 85.6,
-      "breakdownCount": 150,
-      "avgDowntimeMinutes": 49.7,
-      "recovery": {
-        "episodeCount": 150,
-        "avgWaitBeforeDown": 20.9,
-        "avgWaitRightAfterReopen": 16.8,
-        "avgWaitPlus30min": 15.3,
-        "avgDropImmediate": 3.9,
-        "avgDropPlus30min": 5.5
+        "avgWaitBeforeDown": 42.2,
+        "avgWaitRightAfterReopen": 37.2,
+        "avgWaitPlus30min": 27,
+        "avgDropImmediate": 4.7,
+        "avgDropPlus30min": 14.6
       }
     },
     "disneyland__monorail": {
@@ -98,15 +81,49 @@
       "daysOpen": 90,
       "daysWithBreakdown": 77,
       "oddsOfBreakdownPct": 85.6,
-      "breakdownCount": 112,
-      "avgDowntimeMinutes": 161.5,
+      "breakdownCount": 113,
+      "avgDowntimeMinutes": 162.3,
       "recovery": {
-        "episodeCount": 112,
-        "avgWaitBeforeDown": 9.5,
-        "avgWaitRightAfterReopen": 8.9,
-        "avgWaitPlus30min": 8.8,
-        "avgDropImmediate": 0.6,
-        "avgDropPlus30min": 0.7
+        "episodeCount": 113,
+        "avgWaitBeforeDown": 9.6,
+        "avgWaitRightAfterReopen": 9,
+        "avgWaitPlus30min": 8.9,
+        "avgDropImmediate": 0.7,
+        "avgDropPlus30min": 0.8
+      }
+    },
+    "disneyland__alice-in-wonderland": {
+      "rideName": "Alice in Wonderland",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 77,
+      "oddsOfBreakdownPct": 85.6,
+      "breakdownCount": 155,
+      "avgDowntimeMinutes": 50.5,
+      "recovery": {
+        "episodeCount": 154,
+        "avgWaitBeforeDown": 20.9,
+        "avgWaitRightAfterReopen": 16.9,
+        "avgWaitPlus30min": 15.4,
+        "avgDropImmediate": 3.9,
+        "avgDropPlus30min": 5.5
+      }
+    },
+    "disneyland__tianas-bayou-adventure": {
+      "rideName": "Tiana's Bayou Adventure",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 76,
+      "oddsOfBreakdownPct": 84.4,
+      "breakdownCount": 146,
+      "avgDowntimeMinutes": 64.2,
+      "recovery": {
+        "episodeCount": 146,
+        "avgWaitBeforeDown": 29.8,
+        "avgWaitRightAfterReopen": 25.6,
+        "avgWaitPlus30min": 17.1,
+        "avgDropImmediate": 3.8,
+        "avgDropPlus30min": 12.4
       }
     },
     "californiaadventure__golden-zephyr": {
@@ -115,32 +132,15 @@
       "daysOpen": 90,
       "daysWithBreakdown": 76,
       "oddsOfBreakdownPct": 84.4,
-      "breakdownCount": 129,
-      "avgDowntimeMinutes": 111.7,
+      "breakdownCount": 131,
+      "avgDowntimeMinutes": 109.6,
       "recovery": {
-        "episodeCount": 129,
+        "episodeCount": 131,
         "avgWaitBeforeDown": 7.1,
         "avgWaitRightAfterReopen": 6.5,
-        "avgWaitPlus30min": 6.4,
+        "avgWaitPlus30min": 6.3,
         "avgDropImmediate": 0.6,
         "avgDropPlus30min": 0.7
-      }
-    },
-    "disneyland__tianas-bayou-adventure": {
-      "rideName": "Tiana's Bayou Adventure",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 75,
-      "oddsOfBreakdownPct": 83.3,
-      "breakdownCount": 145,
-      "avgDowntimeMinutes": 64.2,
-      "recovery": {
-        "episodeCount": 145,
-        "avgWaitBeforeDown": 29.9,
-        "avgWaitRightAfterReopen": 25.8,
-        "avgWaitPlus30min": 17.2,
-        "avgDropImmediate": 3.8,
-        "avgDropPlus30min": 12.5
       }
     },
     "disneyland__matterhorn": {
@@ -150,14 +150,14 @@
       "daysWithBreakdown": 73,
       "oddsOfBreakdownPct": 81.1,
       "breakdownCount": 131,
-      "avgDowntimeMinutes": 62.9,
+      "avgDowntimeMinutes": 63.1,
       "recovery": {
         "episodeCount": 131,
-        "avgWaitBeforeDown": 30.4,
-        "avgWaitRightAfterReopen": 23,
+        "avgWaitBeforeDown": 30.6,
+        "avgWaitRightAfterReopen": 23.1,
         "avgWaitPlus30min": 16.6,
         "avgDropImmediate": 7.8,
-        "avgDropPlus30min": 13.6
+        "avgDropPlus30min": 13.8
       }
     },
     "disneyland__peter-pans-flight": {
@@ -166,14 +166,14 @@
       "daysOpen": 90,
       "daysWithBreakdown": 71,
       "oddsOfBreakdownPct": 78.9,
-      "breakdownCount": 135,
-      "avgDowntimeMinutes": 25.7,
+      "breakdownCount": 133,
+      "avgDowntimeMinutes": 26,
       "recovery": {
-        "episodeCount": 135,
+        "episodeCount": 133,
         "avgWaitBeforeDown": 30,
-        "avgWaitRightAfterReopen": 26.6,
-        "avgWaitPlus30min": 23.7,
-        "avgDropImmediate": 3.4,
+        "avgWaitRightAfterReopen": 26.5,
+        "avgWaitPlus30min": 23.8,
+        "avgDropImmediate": 3.5,
         "avgDropPlus30min": 6.3
       }
     },
@@ -184,65 +184,48 @@
       "daysWithBreakdown": 69,
       "oddsOfBreakdownPct": 76.7,
       "breakdownCount": 134,
-      "avgDowntimeMinutes": 24.5,
+      "avgDowntimeMinutes": 24.1,
       "recovery": {
         "episodeCount": 134,
         "avgWaitBeforeDown": 11,
         "avgWaitRightAfterReopen": 9.9,
         "avgWaitPlus30min": 8.4,
-        "avgDropImmediate": 1,
-        "avgDropPlus30min": 2.5
+        "avgDropImmediate": 1.1,
+        "avgDropPlus30min": 2.6
       }
     },
     "californiaadventure__monsters-inc": {
       "rideName": "Monsters, Inc. Mike & Sulley to the Rescue!",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 67,
-      "oddsOfBreakdownPct": 74.4,
-      "breakdownCount": 108,
-      "avgDowntimeMinutes": 27.1,
+      "daysWithBreakdown": 66,
+      "oddsOfBreakdownPct": 73.3,
+      "breakdownCount": 106,
+      "avgDowntimeMinutes": 27.2,
       "recovery": {
-        "episodeCount": 107,
-        "avgWaitBeforeDown": 27.8,
-        "avgWaitRightAfterReopen": 19.5,
-        "avgWaitPlus30min": 12.1,
+        "episodeCount": 106,
+        "avgWaitBeforeDown": 28,
+        "avgWaitRightAfterReopen": 19.7,
+        "avgWaitPlus30min": 12.2,
         "avgDropImmediate": 8.3,
-        "avgDropPlus30min": 15.7
+        "avgDropPlus30min": 15.8
       }
     },
     "californiaadventure__incredicoaster": {
       "rideName": "Incredicoaster",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 64,
-      "oddsOfBreakdownPct": 71.1,
-      "breakdownCount": 97,
-      "avgDowntimeMinutes": 115.6,
+      "daysWithBreakdown": 65,
+      "oddsOfBreakdownPct": 72.2,
+      "breakdownCount": 98,
+      "avgDowntimeMinutes": 115.4,
       "recovery": {
-        "episodeCount": 96,
-        "avgWaitBeforeDown": 23.9,
-        "avgWaitRightAfterReopen": 18.8,
+        "episodeCount": 97,
+        "avgWaitBeforeDown": 24,
+        "avgWaitRightAfterReopen": 18.7,
         "avgWaitPlus30min": 15.5,
-        "avgDropImmediate": 4.7,
-        "avgDropPlus30min": 8.4
-      }
-    },
-    "disneyland__winnie-the-pooh": {
-      "rideName": "The Many Adventures of Winnie the Pooh",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 64,
-      "oddsOfBreakdownPct": 71.1,
-      "breakdownCount": 129,
-      "avgDowntimeMinutes": 26.5,
-      "recovery": {
-        "episodeCount": 129,
-        "avgWaitBeforeDown": 11.4,
-        "avgWaitRightAfterReopen": 9.9,
-        "avgWaitPlus30min": 6.7,
-        "avgDropImmediate": 1.4,
-        "avgDropPlus30min": 4.7
+        "avgDropImmediate": 4.8,
+        "avgDropPlus30min": 8.5
       }
     },
     "californiaadventure__silly-symphony-swings": {
@@ -251,15 +234,32 @@
       "daysOpen": 90,
       "daysWithBreakdown": 64,
       "oddsOfBreakdownPct": 71.1,
-      "breakdownCount": 100,
+      "breakdownCount": 98,
       "avgDowntimeMinutes": 48.4,
       "recovery": {
-        "episodeCount": 99,
-        "avgWaitBeforeDown": 8,
+        "episodeCount": 98,
+        "avgWaitBeforeDown": 8.1,
         "avgWaitRightAfterReopen": 6.8,
         "avgWaitPlus30min": 6.5,
         "avgDropImmediate": 1.3,
         "avgDropPlus30min": 1.5
+      }
+    },
+    "disneyland__winnie-the-pooh": {
+      "rideName": "The Many Adventures of Winnie the Pooh",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 63,
+      "oddsOfBreakdownPct": 70,
+      "breakdownCount": 128,
+      "avgDowntimeMinutes": 26.6,
+      "recovery": {
+        "episodeCount": 128,
+        "avgWaitBeforeDown": 11.5,
+        "avgWaitRightAfterReopen": 10,
+        "avgWaitPlus30min": 6.7,
+        "avgDropImmediate": 1.4,
+        "avgDropPlus30min": 4.8
       }
     },
     "disneyland__rise-of-the-resistance": {
@@ -268,14 +268,14 @@
       "daysOpen": 90,
       "daysWithBreakdown": 63,
       "oddsOfBreakdownPct": 70,
-      "breakdownCount": 96,
-      "avgDowntimeMinutes": 59.4,
+      "breakdownCount": 97,
+      "avgDowntimeMinutes": 60,
       "recovery": {
         "episodeCount": 96,
-        "avgWaitBeforeDown": 45.9,
-        "avgWaitRightAfterReopen": 32.3,
+        "avgWaitBeforeDown": 46,
+        "avgWaitRightAfterReopen": 32.5,
         "avgWaitPlus30min": 24.4,
-        "avgDropImmediate": 13.4,
+        "avgDropImmediate": 13.2,
         "avgDropPlus30min": 21.1
       }
     },
@@ -283,34 +283,51 @@
       "rideName": "WEB SLINGERS: A Spider-Man Adventure",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 63,
-      "oddsOfBreakdownPct": 70,
-      "breakdownCount": 117,
-      "avgDowntimeMinutes": 57.4,
+      "daysWithBreakdown": 62,
+      "oddsOfBreakdownPct": 68.9,
+      "breakdownCount": 116,
+      "avgDowntimeMinutes": 57.5,
       "recovery": {
-        "episodeCount": 117,
+        "episodeCount": 116,
         "avgWaitBeforeDown": 33.6,
-        "avgWaitRightAfterReopen": 25.9,
-        "avgWaitPlus30min": 15.9,
-        "avgDropImmediate": 8.8,
-        "avgDropPlus30min": 17.9
+        "avgWaitRightAfterReopen": 26.1,
+        "avgWaitPlus30min": 16,
+        "avgDropImmediate": 8.6,
+        "avgDropPlus30min": 17.8
       }
     },
     "disneyland__mickeys-runaway-railway": {
       "rideName": "Mickey & Minnie's Runaway Railway",
       "park": "disneyland",
       "daysOpen": 90,
-      "daysWithBreakdown": 61,
-      "oddsOfBreakdownPct": 67.8,
-      "breakdownCount": 110,
+      "daysWithBreakdown": 60,
+      "oddsOfBreakdownPct": 66.7,
+      "breakdownCount": 109,
       "avgDowntimeMinutes": 60.2,
       "recovery": {
-        "episodeCount": 110,
+        "episodeCount": 109,
         "avgWaitBeforeDown": 24.3,
         "avgWaitRightAfterReopen": 17.9,
         "avgWaitPlus30min": 12,
         "avgDropImmediate": 6.3,
-        "avgDropPlus30min": 12.2
+        "avgDropPlus30min": 12.3
+      }
+    },
+    "disneyland__big-thunder-mountain": {
+      "rideName": "Big Thunder Mountain Railroad",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 55,
+      "oddsOfBreakdownPct": 61.1,
+      "breakdownCount": 95,
+      "avgDowntimeMinutes": 68.6,
+      "recovery": {
+        "episodeCount": 95,
+        "avgWaitBeforeDown": 25.6,
+        "avgWaitRightAfterReopen": 19.9,
+        "avgWaitPlus30min": 13.9,
+        "avgDropImmediate": 5.6,
+        "avgDropPlus30min": 11.6
       }
     },
     "disneyland__space-mountain": {
@@ -320,60 +337,43 @@
       "daysWithBreakdown": 54,
       "oddsOfBreakdownPct": 60.7,
       "breakdownCount": 71,
-      "avgDowntimeMinutes": 54,
+      "avgDowntimeMinutes": 54.3,
       "recovery": {
-        "episodeCount": 71,
-        "avgWaitBeforeDown": 44.8,
-        "avgWaitRightAfterReopen": 33.3,
+        "episodeCount": 70,
+        "avgWaitBeforeDown": 45.2,
+        "avgWaitRightAfterReopen": 33.6,
         "avgWaitPlus30min": 16.9,
-        "avgDropImmediate": 10.8,
-        "avgDropPlus30min": 27.6
-      }
-    },
-    "disneyland__big-thunder-mountain": {
-      "rideName": "Big Thunder Mountain Railroad",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 54,
-      "oddsOfBreakdownPct": 60,
-      "breakdownCount": 92,
-      "avgDowntimeMinutes": 68.8,
-      "recovery": {
-        "episodeCount": 92,
-        "avgWaitBeforeDown": 25.5,
-        "avgWaitRightAfterReopen": 20.2,
-        "avgWaitPlus30min": 14.1,
-        "avgDropImmediate": 5.2,
-        "avgDropPlus30min": 11.3
+        "avgDropImmediate": 10.9,
+        "avgDropPlus30min": 28
       }
     },
     "californiaadventure__radiator-springs-racers": {
       "rideName": "Radiator Springs Racers",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 52,
-      "oddsOfBreakdownPct": 57.8,
-      "breakdownCount": 89,
-      "avgDowntimeMinutes": 69.6,
+      "daysWithBreakdown": 53,
+      "oddsOfBreakdownPct": 58.9,
+      "breakdownCount": 92,
+      "avgDowntimeMinutes": 68.3,
       "recovery": {
-        "episodeCount": 89,
-        "avgWaitBeforeDown": 64.9,
-        "avgWaitRightAfterReopen": 70.6,
-        "avgWaitPlus30min": 59.8,
-        "avgDropImmediate": -5.7,
-        "avgDropPlus30min": 4.9
+        "episodeCount": 91,
+        "avgWaitBeforeDown": 64.2,
+        "avgWaitRightAfterReopen": 69.5,
+        "avgWaitPlus30min": 58.8,
+        "avgDropImmediate": -5.3,
+        "avgDropPlus30min": 5.2
       }
     },
     "californiaadventure__jessies-critter-carousel": {
       "rideName": "Jessie's Critter Carousel",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 51,
-      "oddsOfBreakdownPct": 56.7,
-      "breakdownCount": 77,
-      "avgDowntimeMinutes": 31.6,
+      "daysWithBreakdown": 52,
+      "oddsOfBreakdownPct": 57.8,
+      "breakdownCount": 78,
+      "avgDowntimeMinutes": 31.7,
       "recovery": {
-        "episodeCount": 77,
+        "episodeCount": 78,
         "avgWaitBeforeDown": 5.4,
         "avgWaitRightAfterReopen": 5.4,
         "avgWaitPlus30min": 5.4,
@@ -385,17 +385,17 @@
       "rideName": "Mr. Toad's Wild Ride",
       "park": "disneyland",
       "daysOpen": 90,
-      "daysWithBreakdown": 50,
-      "oddsOfBreakdownPct": 55.6,
-      "breakdownCount": 71,
+      "daysWithBreakdown": 51,
+      "oddsOfBreakdownPct": 56.7,
+      "breakdownCount": 72,
       "avgDowntimeMinutes": 17.2,
       "recovery": {
-        "episodeCount": 71,
+        "episodeCount": 72,
         "avgWaitBeforeDown": 13.9,
         "avgWaitRightAfterReopen": 11.5,
-        "avgWaitPlus30min": 10,
+        "avgWaitPlus30min": 10.1,
         "avgDropImmediate": 2.4,
-        "avgDropPlus30min": 3.9
+        "avgDropPlus30min": 3.8
       }
     },
     "californiaadventure__grizzly-river-run": {
@@ -405,22 +405,22 @@
       "daysWithBreakdown": 49,
       "oddsOfBreakdownPct": 54.4,
       "breakdownCount": 73,
-      "avgDowntimeMinutes": 83.9,
+      "avgDowntimeMinutes": 84.3,
       "recovery": {
         "episodeCount": 73,
         "avgWaitBeforeDown": 15.6,
         "avgWaitRightAfterReopen": 11.6,
-        "avgWaitPlus30min": 7.5,
-        "avgDropImmediate": 4.1,
+        "avgWaitPlus30min": 7.4,
+        "avgDropImmediate": 4.2,
         "avgDropPlus30min": 8.1
       }
     },
     "disneyland__disneyland-railroad": {
       "rideName": "Disneyland Railroad",
       "park": "disneyland",
-      "daysOpen": 21,
+      "daysOpen": 22,
       "daysWithBreakdown": 11,
-      "oddsOfBreakdownPct": 52.4,
+      "oddsOfBreakdownPct": 50,
       "breakdownCount": 13,
       "avgDowntimeMinutes": 38.2,
       "recovery": {
@@ -430,6 +430,23 @@
         "avgWaitPlus30min": 8.1,
         "avgDropImmediate": 3.8,
         "avgDropPlus30min": 4.2
+      }
+    },
+    "disneyland__pinocchio": {
+      "rideName": "Pinocchio's Daring Journey",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 42,
+      "oddsOfBreakdownPct": 46.7,
+      "breakdownCount": 70,
+      "avgDowntimeMinutes": 18.1,
+      "recovery": {
+        "episodeCount": 70,
+        "avgWaitBeforeDown": 9.5,
+        "avgWaitRightAfterReopen": 8.2,
+        "avgWaitPlus30min": 7,
+        "avgDropImmediate": 1.3,
+        "avgDropPlus30min": 2.5
       }
     },
     "disneyland__casey-jr": {
@@ -449,21 +466,21 @@
         "avgDropPlus30min": 1.3
       }
     },
-    "disneyland__pinocchio": {
-      "rideName": "Pinocchio's Daring Journey",
+    "disneyland__its-a-small-world": {
+      "rideName": "\"it's a small world\"",
       "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 41,
-      "oddsOfBreakdownPct": 45.6,
-      "breakdownCount": 68,
-      "avgDowntimeMinutes": 18.3,
+      "daysOpen": 77,
+      "daysWithBreakdown": 35,
+      "oddsOfBreakdownPct": 45.5,
+      "breakdownCount": 49,
+      "avgDowntimeMinutes": 79,
       "recovery": {
-        "episodeCount": 68,
-        "avgWaitBeforeDown": 9.6,
-        "avgWaitRightAfterReopen": 8.3,
-        "avgWaitPlus30min": 7.1,
-        "avgDropImmediate": 1.3,
-        "avgDropPlus30min": 2.6
+        "episodeCount": 49,
+        "avgWaitBeforeDown": 19.2,
+        "avgWaitRightAfterReopen": 12.2,
+        "avgWaitPlus30min": 8.4,
+        "avgDropImmediate": 7.1,
+        "avgDropPlus30min": 10.7
       }
     },
     "disneyland__pirates-of-the-caribbean": {
@@ -481,23 +498,6 @@
         "avgWaitPlus30min": 12.5,
         "avgDropImmediate": 1.7,
         "avgDropPlus30min": 2.6
-      }
-    },
-    "disneyland__its-a-small-world": {
-      "rideName": "\"it's a small world\"",
-      "park": "disneyland",
-      "daysOpen": 77,
-      "daysWithBreakdown": 34,
-      "oddsOfBreakdownPct": 44.2,
-      "breakdownCount": 48,
-      "avgDowntimeMinutes": 80.3,
-      "recovery": {
-        "episodeCount": 48,
-        "avgWaitBeforeDown": 19.5,
-        "avgWaitRightAfterReopen": 12.3,
-        "avgWaitPlus30min": 8.4,
-        "avgDropImmediate": 7.3,
-        "avgDropPlus30min": 11
       }
     },
     "californiaadventure__little-mermaid": {
@@ -538,17 +538,17 @@
       "rideName": "Buzz Lightyear Astro Blasters",
       "park": "disneyland",
       "daysOpen": 90,
-      "daysWithBreakdown": 33,
-      "oddsOfBreakdownPct": 36.7,
-      "breakdownCount": 38,
-      "avgDowntimeMinutes": 39.4,
+      "daysWithBreakdown": 34,
+      "oddsOfBreakdownPct": 37.8,
+      "breakdownCount": 39,
+      "avgDowntimeMinutes": 38.7,
       "recovery": {
-        "episodeCount": 38,
-        "avgWaitBeforeDown": 16.7,
-        "avgWaitRightAfterReopen": 13.3,
+        "episodeCount": 39,
+        "avgWaitBeforeDown": 16.4,
+        "avgWaitRightAfterReopen": 13.1,
         "avgWaitPlus30min": 6.3,
-        "avgDropImmediate": 3.4,
-        "avgDropPlus30min": 10.4
+        "avgDropImmediate": 3.3,
+        "avgDropPlus30min": 10.1
       }
     },
     "disneyland__haunted-mansion": {
@@ -572,17 +572,51 @@
       "rideName": "Toy Story Midway Mania!",
       "park": "californiaadventure",
       "daysOpen": 90,
-      "daysWithBreakdown": 31,
-      "oddsOfBreakdownPct": 34.4,
-      "breakdownCount": 37,
-      "avgDowntimeMinutes": 55.8,
+      "daysWithBreakdown": 32,
+      "oddsOfBreakdownPct": 35.6,
+      "breakdownCount": 38,
+      "avgDowntimeMinutes": 55.3,
       "recovery": {
-        "episodeCount": 37,
+        "episodeCount": 38,
         "avgWaitBeforeDown": 31.7,
-        "avgWaitRightAfterReopen": 24.3,
-        "avgWaitPlus30min": 17.2,
+        "avgWaitRightAfterReopen": 23.9,
+        "avgWaitPlus30min": 17,
         "avgDropImmediate": 7.1,
         "avgDropPlus30min": 14.2
+      }
+    },
+    "disneyland__gadgets-go-coaster": {
+      "rideName": "Chip 'n' Dale's GADGETcoaster",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 28,
+      "oddsOfBreakdownPct": 31.1,
+      "breakdownCount": 36,
+      "avgDowntimeMinutes": 61.7,
+      "recovery": {
+        "episodeCount": 35,
+        "avgWaitBeforeDown": 14.2,
+        "avgWaitRightAfterReopen": 10.6,
+        "avgWaitPlus30min": 9.4,
+        "avgDropImmediate": 3.2,
+        "avgDropPlus30min": 4.5
+      }
+    },
+    "disneyland__snow-white": {
+      "rideName": "Snow White's Enchanted Wish",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 28,
+      "oddsOfBreakdownPct": 31.1,
+      "breakdownCount": 39,
+      "avgDowntimeMinutes": 29.4,
+      "recovery": {
+        "episodeCount": 39,
+        "avgWaitBeforeDown": 13.2,
+        "avgWaitRightAfterReopen": 10.9,
+        "avgWaitPlus30min": 8.7,
+        "avgDropImmediate": 2.2,
+        "avgDropPlus30min": 4.3
       }
     },
     "disneyland__sailing-ship-columbia": {
@@ -602,57 +636,6 @@
         "avgDropPlus30min": 0
       }
     },
-    "disneyland__snow-white": {
-      "rideName": "Snow White's Enchanted Wish",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 27,
-      "oddsOfBreakdownPct": 30,
-      "breakdownCount": 36,
-      "avgDowntimeMinutes": 30.6,
-      "recovery": {
-        "episodeCount": 36,
-        "avgWaitBeforeDown": 13.2,
-        "avgWaitRightAfterReopen": 10.7,
-        "avgWaitPlus30min": 8.6,
-        "avgDropImmediate": 2.4,
-        "avgDropPlus30min": 4.4
-      }
-    },
-    "disneyland__gadgets-go-coaster": {
-      "rideName": "Chip 'n' Dale's GADGETcoaster",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 27,
-      "oddsOfBreakdownPct": 30,
-      "breakdownCount": 34,
-      "avgDowntimeMinutes": 63.6,
-      "recovery": {
-        "episodeCount": 34,
-        "avgWaitBeforeDown": 13.7,
-        "avgWaitRightAfterReopen": 10,
-        "avgWaitPlus30min": 8.8,
-        "avgDropImmediate": 3.3,
-        "avgDropPlus30min": 4.7
-      }
-    },
-    "disneyland__enchanted-tiki-room": {
-      "rideName": "Walt Disney's Enchanted Tiki Room",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 27,
-      "oddsOfBreakdownPct": 30,
-      "breakdownCount": 32,
-      "avgDowntimeMinutes": 37.2,
-      "recovery": {
-        "episodeCount": 32,
-        "avgWaitBeforeDown": null,
-        "avgWaitRightAfterReopen": null,
-        "avgWaitPlus30min": null,
-        "avgDropImmediate": null,
-        "avgDropPlus30min": null
-      }
-    },
     "californiaadventure__jumpin-jellyfish": {
       "rideName": "Jumpin' Jellyfish",
       "park": "californiaadventure",
@@ -668,6 +651,40 @@
         "avgWaitPlus30min": 5.9,
         "avgDropImmediate": -0.7,
         "avgDropPlus30min": -0.1
+      }
+    },
+    "disneyland__enchanted-tiki-room": {
+      "rideName": "Walt Disney's Enchanted Tiki Room",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 26,
+      "oddsOfBreakdownPct": 28.9,
+      "breakdownCount": 31,
+      "avgDowntimeMinutes": 37.9,
+      "recovery": {
+        "episodeCount": 31,
+        "avgWaitBeforeDown": null,
+        "avgWaitRightAfterReopen": null,
+        "avgWaitPlus30min": null,
+        "avgDropImmediate": null,
+        "avgDropPlus30min": null
+      }
+    },
+    "disneyland__astro-orbitor": {
+      "rideName": "Astro Orbitor",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 23,
+      "oddsOfBreakdownPct": 25.6,
+      "breakdownCount": 31,
+      "avgDowntimeMinutes": 56.6,
+      "recovery": {
+        "episodeCount": 31,
+        "avgWaitBeforeDown": 12.7,
+        "avgWaitRightAfterReopen": 10,
+        "avgWaitPlus30min": 8.5,
+        "avgDropImmediate": 1.9,
+        "avgDropPlus30min": 4
       }
     },
     "disneyland__king-arthur-carrousel": {
@@ -687,38 +704,38 @@
         "avgDropPlus30min": 0.7
       }
     },
-    "disneyland__astro-orbitor": {
-      "rideName": "Astro Orbitor",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 22,
-      "oddsOfBreakdownPct": 24.4,
-      "breakdownCount": 30,
-      "avgDowntimeMinutes": 57.7,
-      "recovery": {
-        "episodeCount": 30,
-        "avgWaitBeforeDown": 12.2,
-        "avgWaitRightAfterReopen": 9.5,
-        "avgWaitPlus30min": 8.3,
-        "avgDropImmediate": 2,
-        "avgDropPlus30min": 3.8
-      }
-    },
     "disneyland__mad-tea-party": {
       "rideName": "Mad Tea Party",
       "park": "disneyland",
       "daysOpen": 58,
-      "daysWithBreakdown": 13,
-      "oddsOfBreakdownPct": 22.4,
-      "breakdownCount": 18,
-      "avgDowntimeMinutes": 151.2,
+      "daysWithBreakdown": 14,
+      "oddsOfBreakdownPct": 24.1,
+      "breakdownCount": 21,
+      "avgDowntimeMinutes": 145,
       "recovery": {
-        "episodeCount": 18,
-        "avgWaitBeforeDown": 6.7,
-        "avgWaitRightAfterReopen": 5.3,
-        "avgWaitPlus30min": 5.3,
-        "avgDropImmediate": 1.2,
-        "avgDropPlus30min": 1.4
+        "episodeCount": 20,
+        "avgWaitBeforeDown": 6.8,
+        "avgWaitRightAfterReopen": 5.8,
+        "avgWaitPlus30min": 5.2,
+        "avgDropImmediate": 0.8,
+        "avgDropPlus30min": 1.5
+      }
+    },
+    "disneyland__storybook-canal-boats": {
+      "rideName": "Storybook Land Canal Boats",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 19,
+      "oddsOfBreakdownPct": 21.1,
+      "breakdownCount": 27,
+      "avgDowntimeMinutes": 72,
+      "recovery": {
+        "episodeCount": 27,
+        "avgWaitBeforeDown": 11.7,
+        "avgWaitRightAfterReopen": 8.1,
+        "avgWaitPlus30min": 7,
+        "avgDropImmediate": 3.5,
+        "avgDropPlus30min": 4.6
       }
     },
     "disneyland__mark-twain-riverboat": {
@@ -736,23 +753,6 @@
         "avgWaitPlus30min": 10,
         "avgDropImmediate": 0,
         "avgDropPlus30min": 0
-      }
-    },
-    "disneyland__storybook-canal-boats": {
-      "rideName": "Storybook Land Canal Boats",
-      "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 18,
-      "oddsOfBreakdownPct": 20,
-      "breakdownCount": 25,
-      "avgDowntimeMinutes": 75.6,
-      "recovery": {
-        "episodeCount": 25,
-        "avgWaitBeforeDown": 11.9,
-        "avgWaitRightAfterReopen": 8.2,
-        "avgWaitPlus30min": 7,
-        "avgDropImmediate": 3.5,
-        "avgDropPlus30min": 4.8
       }
     },
     "disneyland__dumbo": {
@@ -793,12 +793,12 @@
       "rideName": "Pirate's Lair on Tom Sawyer Island",
       "park": "disneyland",
       "daysOpen": 84,
-      "daysWithBreakdown": 12,
-      "oddsOfBreakdownPct": 14.3,
-      "breakdownCount": 13,
-      "avgDowntimeMinutes": 92.5,
+      "daysWithBreakdown": 13,
+      "oddsOfBreakdownPct": 15.5,
+      "breakdownCount": 14,
+      "avgDowntimeMinutes": 89.9,
       "recovery": {
-        "episodeCount": 13,
+        "episodeCount": 14,
         "avgWaitBeforeDown": 5,
         "avgWaitRightAfterReopen": 5,
         "avgWaitPlus30min": 5,
@@ -942,19 +942,9 @@
         "avgDropPlus30min": 19.3
       }
     },
-    "disneyland__sleeping-beauty-castle-walkthrough": {
-      "rideName": "Sleeping Beauty Castle Walkthrough",
-      "park": "disneyland",
-      "daysOpen": 31,
-      "daysWithBreakdown": 0,
-      "oddsOfBreakdownPct": 0,
-      "breakdownCount": 0,
-      "avgDowntimeMinutes": null,
-      "recovery": null
-    },
-    "disneyland__main-street-vehicles": {
-      "rideName": "Main Street Vehicles",
-      "park": "disneyland",
+    "californiaadventure__games-of-pixar-pier": {
+      "rideName": "Games of Pixar Pier",
+      "park": "californiaadventure",
       "daysOpen": 90,
       "daysWithBreakdown": 0,
       "oddsOfBreakdownPct": 0,
@@ -972,8 +962,28 @@
       "avgDowntimeMinutes": null,
       "recovery": null
     },
-    "californiaadventure__games-of-pixar-pier": {
-      "rideName": "Games of Pixar Pier",
+    "disneyland__minnies-house": {
+      "rideName": "Minnie's House",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 0,
+      "oddsOfBreakdownPct": 0,
+      "breakdownCount": 0,
+      "avgDowntimeMinutes": null,
+      "recovery": null
+    },
+    "disneyland__main-street-vehicles": {
+      "rideName": "Main Street Vehicles",
+      "park": "disneyland",
+      "daysOpen": 90,
+      "daysWithBreakdown": 0,
+      "oddsOfBreakdownPct": 0,
+      "breakdownCount": 0,
+      "avgDowntimeMinutes": null,
+      "recovery": null
+    },
+    "californiaadventure__turtle-talk": {
+      "rideName": "Turtle Talk with Crush",
       "park": "californiaadventure",
       "daysOpen": 90,
       "daysWithBreakdown": 0,
@@ -992,20 +1002,10 @@
       "avgDowntimeMinutes": null,
       "recovery": null
     },
-    "disneyland__minnies-house": {
-      "rideName": "Minnie's House",
+    "disneyland__sleeping-beauty-castle-walkthrough": {
+      "rideName": "Sleeping Beauty Castle Walkthrough",
       "park": "disneyland",
-      "daysOpen": 90,
-      "daysWithBreakdown": 0,
-      "oddsOfBreakdownPct": 0,
-      "breakdownCount": 0,
-      "avgDowntimeMinutes": null,
-      "recovery": null
-    },
-    "californiaadventure__turtle-talk": {
-      "rideName": "Turtle Talk with Crush",
-      "park": "californiaadventure",
-      "daysOpen": 90,
+      "daysOpen": 32,
       "daysWithBreakdown": 0,
       "oddsOfBreakdownPct": 0,
       "breakdownCount": 0,
@@ -1015,8 +1015,8 @@
   },
   "unmatchedRideNames": [
     "Disneyland Railroad - Mickey's Toontown",
-    "Disneyland Railroad - Tomorrowland",
     "Disneyland Railroad Main Street, U.S.A. Station",
+    "Disneyland Railroad - Tomorrowland",
     "Adventureland Treehouse inspired by Walt Disney’s Swiss Family Robinson",
     "Pixar Pal-A-Round – Non-Swinging",
     "Mickey's PhilharMagic",
@@ -1025,13 +1025,13 @@
     "Walt Disney - A Magical Life",
     "Guardians of the Galaxy - Monsters After Dark",
     "Great Moments with Mr. Lincoln",
-    "Frontierland Shootin' Exposition",
+    "The Disney Gallery",
     "Goofy's How-to-Play Yard",
     "The Bakery Tour",
-    "Donald's Duck Pond",
-    "Main Street Cinema",
+    "Frontierland Shootin' Exposition",
     "Villains Grove at Oogie Boogie Bash",
-    "The Disney Gallery",
-    "Bluey’s Best Day Ever! at Fantasyland Theatre"
+    "Bluey’s Best Day Ever! at Fantasyland Theatre",
+    "Main Street Cinema",
+    "Donald's Duck Pond"
   ]
 }

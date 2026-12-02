@@ -35,7 +35,12 @@ import {
 } from "firebase/firestore";
 import app from "./firebase";
 import { auth, isSyncEnabled } from "./auth";
-import { deriveKey, encrypt, decrypt, generateRandomKey, wrapKey, unwrapKey, toBase64 } from "@shared/sync/crypto";
+import { deriveKey, encrypt as encryptRaw, decrypt as decryptRaw, generateRandomKey, wrapKey, unwrapKey, toBase64 } from "@shared/sync/crypto";
+import { profileCount, profileDone, profileStart, profileStep } from "./sync-profile";
+
+// Counted for the start-up profile (sync-profile.ts): each encrypt is one upload
+const encrypt: typeof encryptRaw = (...args) => { profileCount("encrypt"); return encryptRaw(...args); };
+const decrypt: typeof decryptRaw = (...args) => { profileCount("decrypt"); return decryptRaw(...args); };
 import type { SyncedWishDoc, SyncedTripUser, SyncedKeyWrap } from "@shared/sync/firestore-schema";
 import type { Wish, TripWishSelection } from "@shared/types/wish";
 import { stampOwnerAccounts } from "@shared/selection-owners";
@@ -52,6 +57,7 @@ import type { TripCompletion } from "@shared/types/completion";
 import { startCollectionSync, stopCollectionSync } from "./collection-cloud";
 import { COLLECTIONS_AVAILABLE } from "./feature-flags";
 import { keepListening } from "./listener-retry";
+import { StartupStamps, type StampKind } from "./startup-stamps";
 
 const firestore = getFirestore(app);
 
@@ -174,11 +180,13 @@ export function subscribeToWishes(uid: string): Unsubscribe {
 
         for (const change of changes) {
           const remote = change.doc.data() as SyncedWishDoc;
-          console.log("[wish-sync] change:", change.type, "id:", remote.id?.slice(-8));
 
           if (change.type === "removed" || remote.deletedAt) {
-            await db.wishes.delete(remote.id);
-            await db.tripWishSelections.where("wishId").equals(remote.id).delete();
+            // Most are old tombstones (334 of 456 on one account): nothing here to delete
+            if (await db.wishes.get(remote.id)) {
+              await db.wishes.delete(remote.id);
+              await db.tripWishSelections.where("wishId").equals(remote.id).delete();
+            }
             continue;
           }
 
@@ -414,12 +422,14 @@ function householdsKey(members: Record<string, TripMember> | undefined): string 
 
 /** One-time pull of every shared trip this uid is a member of. Returns the
  *  tripIds found so the caller can pull each trip's content subcollections. */
-export async function pullSharedTrips(uid: string): Promise<string[]> {
+export async function pullSharedTrips(uid: string, stamps?: StartupStamps): Promise<string[]> {
   const q = query(sharedTripsCol(), where(`members.${uid}`, "!=", null));
   const snapshot = await getDocs(q);
   const tripIds: string[] = [];
   for (const docSnap of snapshot.docs) {
     const remote = docSnap.data() as SyncedTripDoc;
+    stamps?.record("trip", remote.id, remote);
+    stamps?.markPulled("trip", remote.id);
     await applyRemoteTrip(uid, remote);
     if (!remote.deletedAt) tripIds.push(remote.id);
   }
@@ -446,8 +456,8 @@ function subscribeToSharedTrips(uid: string): Unsubscribe {
             continue;
           }
 
-          await applyRemoteTrip(uid, remote);
-          console.log("[wish-sync] applied trip:", remote.id.slice(-8));
+          // The download just applied this copy; a later one (an edit) is applied here
+          if (!seenAtStartup("trip", remote.id, remote)) await applyRemoteTrip(uid, remote);
 
           if (remote.deletedAt) {
             _tripContentUnsubs.get(remote.id)?.forEach((u) => u());
@@ -741,11 +751,12 @@ export async function deleteSelectionRemote(selId: string, uid: string, tripId: 
   }, { merge: true });
 }
 
-async function pullWishSelectionsForTrip(tripId: string, uid: string): Promise<void> {
+async function pullWishSelectionsForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(wishSelectionsCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("selection", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     if (remote.deletedAt) { await db.tripWishSelections.delete(remote.id); continue; }
     const raw = await decrypt<TripWishSelection>(remote.encryptedPayload, tripKey);
@@ -756,6 +767,7 @@ async function pullWishSelectionsForTrip(tripId: string, uid: string): Promise<v
       await db.tripWishSelections.put(decrypted);
     }
   }
+  stamps?.markPulled("selection", tripId);
 }
 
 function subscribeToWishSelectionsForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -769,6 +781,7 @@ function subscribeToWishSelectionsForTrip(tripId: string, uid: string, lost: (wh
         const key = _key;
         for (const change of snapshot.docChanges()) {
           const remote = change.doc.data() as SyncedWishDoc;
+          if (change.type !== "removed" && seenAtStartup("selection", tripId, remote)) continue; // the download just handled it
           if (change.type === "removed" || remote.deletedAt) {
             await db.tripWishSelections.delete(remote.id); continue;
           }
@@ -778,7 +791,6 @@ function subscribeToWishSelectionsForTrip(tripId: string, uid: string, lost: (wh
           const local = await db.tripWishSelections.get(remote.id);
           if (shouldApplyRemote(local, remote.updatedAt, decrypted)) {
             await db.tripWishSelections.put(decrypted);
-            console.log("[wish-sync] applied selection:", remote.id.slice(-16));
           }
         }
       } catch (err) {
@@ -831,11 +843,12 @@ export async function deleteWishMirrorRemote(tripId: string, wishId: string, uid
   }, { merge: true });
 }
 
-async function pullWishMirrorForTrip(tripId: string, uid: string): Promise<void> {
+async function pullWishMirrorForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(wishMirrorCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("wishMirror", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     // A mirror tombstone means "no longer part of this trip", not "the wish
     // doesn't exist" — db.wishes is a shared, un-trip-scoped table, and the
@@ -850,6 +863,7 @@ async function pullWishMirrorForTrip(tripId: string, uid: string): Promise<void>
       await db.wishes.put({ ...decrypted, pendingSync: 0 } as Wish);
     }
   }
+  stamps?.markPulled("wishMirror", tripId);
 }
 
 function subscribeToWishMirrorForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -863,13 +877,13 @@ function subscribeToWishMirrorForTrip(tripId: string, uid: string, lost: (why: u
         const key = _key;
         for (const change of snapshot.docChanges()) {
           const remote = change.doc.data() as SyncedWishDoc;
+          if (change.type !== "removed" && seenAtStartup("wishMirror", tripId, remote)) continue; // the download just handled it
           if (change.type === "removed" || remote.deletedAt) continue;
           const decrypted = await decrypt<Wish>(remote.encryptedPayload, key);
           if (!decrypted) continue;
           const local = await db.wishes.get(remote.id);
           if (shouldApplyRemote(local, remote.updatedAt, decrypted)) {
             await db.wishes.put({ ...decrypted, pendingSync: 0 } as Wish);
-            console.log("[wish-sync] applied wish mirror:", decrypted.title);
           }
         }
       } catch (err) {
@@ -1081,11 +1095,12 @@ export async function deleteDayItemRemote(id: string, uid: string, tripId: strin
   }, { merge: true });
 }
 
-async function pullDayItemsForTrip(tripId: string, uid: string): Promise<void> {
+async function pullDayItemsForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(dayItemsCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("dayItem", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     if (remote.deletedAt) { await db.dayItems.delete(remote.id); continue; }
     const decrypted = await decrypt<DayItemRecord>(remote.encryptedPayload, tripKey);
@@ -1099,6 +1114,7 @@ async function pullDayItemsForTrip(tripId: string, uid: string): Promise<void> {
       await db.dayItems.put({ ...decrypted, tripId, photos: local?.photos });
     }
   }
+  stamps?.markPulled("dayItem", tripId);
 }
 
 function subscribeToDayItemsForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -1112,6 +1128,7 @@ function subscribeToDayItemsForTrip(tripId: string, uid: string, lost: (why: unk
         const key = _key;
         for (const change of snapshot.docChanges()) {
           const remote = change.doc.data() as SyncedWishDoc;
+          if (change.type !== "removed" && seenAtStartup("dayItem", tripId, remote)) continue; // the download just handled it
           if (change.type === "removed" || remote.deletedAt) {
             await db.dayItems.delete(remote.id); continue;
           }
@@ -1123,7 +1140,6 @@ function subscribeToDayItemsForTrip(tripId: string, uid: string, lost: (why: unk
             // from the collection path, not the (possibly mobile-authored,
             // tripId-less) decrypted payload.
             await db.dayItems.put({ ...decrypted, tripId, photos: local?.photos });
-            console.log("[wish-sync] applied dayItem:", decrypted.title);
           }
         }
       } catch (err) {
@@ -1231,14 +1247,16 @@ async function applyRemoteTrail(tripId: string, tripKey: Uint8Array, remote: Syn
   if (legacy && isSameRecording(legacy, row)) await db.trails.delete(legacyId);
 }
 
-async function pullTrailsForTrip(tripId: string, uid: string): Promise<void> {
+async function pullTrailsForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(trailsCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("trail", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     await applyRemoteTrail(tripId, tripKey, remote);
   }
+  stamps?.markPulled("trail", tripId);
 }
 
 function subscribeToTrailsForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -1253,6 +1271,7 @@ function subscribeToTrailsForTrip(tripId: string, uid: string, lost: (why: unkno
         for (const change of snapshot.docChanges()) {
           if (change.type === "removed") continue;
           const remote = change.doc.data() as SyncedWishDoc;
+          if (seenAtStartup("trail", tripId, remote)) continue; // the download just handled it
           await applyRemoteTrail(tripId, key, remote);
         }
       } catch (err) {
@@ -1312,13 +1331,15 @@ async function applyRemoteCompletion(tripId: string, tripKey: Uint8Array, remote
   await applyCompletion(tripId, remote.id, decrypted);
 }
 
-async function pullCompletionsForTrip(tripId: string, uid: string): Promise<void> {
+async function pullCompletionsForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(completionsCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("completion", tripId, docSnap.data() as SyncedWishDoc);
     await applyRemoteCompletion(tripId, tripKey, docSnap.data() as SyncedWishDoc);
   }
+  stamps?.markPulled("completion", tripId);
 }
 
 function subscribeToCompletionsForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -1332,6 +1353,7 @@ function subscribeToCompletionsForTrip(tripId: string, uid: string, lost: (why: 
         const key = _key;
         for (const change of snapshot.docChanges()) {
           const remote = change.doc.data() as SyncedWishDoc;
+          if (change.type !== "removed" && seenAtStartup("completion", tripId, remote)) continue; // the download just handled it
           if (change.type === "removed") { await applyCompletion(tripId, remote.id, null); continue; }
           await applyRemoteCompletion(tripId, key, remote);
         }
@@ -1390,14 +1412,16 @@ async function applyRemotePhotoMetadata(tripId: string, tripKey: Uint8Array, rem
   });
 }
 
-async function pullPhotoMetadataForTrip(tripId: string, uid: string): Promise<void> {
+async function pullPhotoMetadataForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(photosCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("photo", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     await applyRemotePhotoMetadata(tripId, tripKey, remote);
   }
+  stamps?.markPulled("photo", tripId);
 }
 
 function subscribeToPhotoMetadataForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -1412,6 +1436,7 @@ function subscribeToPhotoMetadataForTrip(tripId: string, uid: string, lost: (why
         for (const change of snapshot.docChanges()) {
           if (change.type === "removed") continue;
           const remote = change.doc.data() as SyncedWishDoc;
+          if (seenAtStartup("photo", tripId, remote)) continue; // the download just handled it
           await applyRemotePhotoMetadata(tripId, key, remote);
         }
       } catch (err) {
@@ -1600,11 +1625,12 @@ export async function deletePackingSelectionRemote(id: string, uid: string, trip
   }, { merge: true });
 }
 
-async function pullPackingSelectionsForTrip(tripId: string, uid: string): Promise<void> {
+async function pullPackingSelectionsForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(packingSelectionsCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("packingSelection", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     if (remote.deletedAt) { await db.tripPackingSelections.delete(remote.id); continue; }
     const raw = await decrypt<TripPackingSelection>(remote.encryptedPayload, tripKey);
@@ -1615,6 +1641,7 @@ async function pullPackingSelectionsForTrip(tripId: string, uid: string): Promis
       await db.tripPackingSelections.put(decrypted);
     }
   }
+  stamps?.markPulled("packingSelection", tripId);
 }
 
 function subscribeToPackingSelectionsForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -1628,6 +1655,7 @@ function subscribeToPackingSelectionsForTrip(tripId: string, uid: string, lost: 
         const key = _key;
         for (const change of snapshot.docChanges()) {
           const remote = change.doc.data() as SyncedWishDoc;
+          if (change.type !== "removed" && seenAtStartup("packingSelection", tripId, remote)) continue; // the download just handled it
           if (change.type === "removed" || remote.deletedAt) {
             await db.tripPackingSelections.delete(remote.id); continue;
           }
@@ -1637,7 +1665,6 @@ function subscribeToPackingSelectionsForTrip(tripId: string, uid: string, lost: 
           const local = await db.tripPackingSelections.get(remote.id);
           if (shouldApplyRemote(local, remote.updatedAt, decrypted)) {
             await db.tripPackingSelections.put(decrypted);
-            console.log("[wish-sync] applied packingSelection:", remote.id.slice(-16));
           }
         }
       } catch (err) {
@@ -1686,11 +1713,12 @@ export async function deletePackingItemMirrorRemote(tripId: string, itemId: stri
   }, { merge: true });
 }
 
-async function pullPackingItemMirrorForTrip(tripId: string, uid: string): Promise<void> {
+async function pullPackingItemMirrorForTrip(tripId: string, uid: string, stamps?: StartupStamps): Promise<void> {
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) return;
   const snapshot = await getDocs(packingItemMirrorCol(tripId));
   for (const docSnap of snapshot.docs) {
+    stamps?.record("packingMirror", tripId, docSnap.data() as SyncedWishDoc);
     const remote = docSnap.data() as SyncedWishDoc;
     if (remote.deletedAt) continue; // see wish mirror note — not a real delete signal
     const decrypted = await decrypt<PackingItem>(remote.encryptedPayload, tripKey);
@@ -1709,6 +1737,7 @@ async function pullPackingItemMirrorForTrip(tripId: string, uid: string): Promis
       });
     }
   }
+  stamps?.markPulled("packingMirror", tripId);
 }
 
 function subscribeToPackingItemMirrorForTrip(tripId: string, uid: string, lost: (why: unknown) => void): Unsubscribe {
@@ -1722,6 +1751,7 @@ function subscribeToPackingItemMirrorForTrip(tripId: string, uid: string, lost: 
         const key = _key;
         for (const change of snapshot.docChanges()) {
           const remote = change.doc.data() as SyncedWishDoc;
+          if (change.type !== "removed" && seenAtStartup("packingMirror", tripId, remote)) continue; // the download just handled it
           if (change.type === "removed" || remote.deletedAt) continue;
           const decrypted = await decrypt<PackingItem>(remote.encryptedPayload, key);
           if (!decrypted) continue;
@@ -1737,7 +1767,6 @@ function subscribeToPackingItemMirrorForTrip(tripId: string, uid: string, lost: 
               photos:    local?.photos,
               photoSets: mergedPhotoSets?.length ? mergedPhotoSets : decrypted.photoSets,
             });
-            console.log("[wish-sync] applied packingItem mirror:", decrypted.name);
           }
         }
       } catch (err) {
@@ -1767,22 +1796,27 @@ let _unsubscribeSharedTrips:     Unsubscribe | null = null;
 let _unsubscribePackingItems:    Unsubscribe | null = null;
 let _unsubscribeTripUsers:       Unsubscribe | null = null;
 let _stopping = false; // suppresses permission-denied errors during intentional sign-out
+// What this start-up's downloads saw (startup-stamps.ts): decides what to upload, and lets the
+// listeners' first snapshot skip records the download has just handled
+let _stamps: StartupStamps | null = null;
+const seenAtStartup = (kind: StampKind, tripId: string, remote: SyncedWishDoc | SyncedTripDoc) =>
+  _stamps?.alreadySeen(kind, tripId, remote) ?? false;
 
 /** Pull wishSelections/packingSelections/dayItems and their content mirrors
  *  for a known set of trips. Used by startSync (after pullSharedTrips
  *  resolves membership) and by AppInit's focus-pull (which already knows
  *  the locally cached trip ids). */
-export async function pullAllTripContent(uid: string, tripIds: string[]): Promise<void> {
+export async function pullAllTripContent(uid: string, tripIds: string[], stamps?: StartupStamps): Promise<void> {
   await Promise.allSettled(
     tripIds.flatMap((tripId) => [
-      pullWishSelectionsForTrip(tripId, uid),
-      pullPackingSelectionsForTrip(tripId, uid),
-      pullDayItemsForTrip(tripId, uid),
-      pullWishMirrorForTrip(tripId, uid),
-      pullPackingItemMirrorForTrip(tripId, uid),
-      pullTrailsForTrip(tripId, uid),
-      pullPhotoMetadataForTrip(tripId, uid),
-      pullCompletionsForTrip(tripId, uid),
+      pullWishSelectionsForTrip(tripId, uid, stamps),
+      pullPackingSelectionsForTrip(tripId, uid, stamps),
+      pullDayItemsForTrip(tripId, uid, stamps),
+      pullWishMirrorForTrip(tripId, uid, stamps),
+      pullPackingItemMirrorForTrip(tripId, uid, stamps),
+      pullTrailsForTrip(tripId, uid, stamps),
+      pullPhotoMetadataForTrip(tripId, uid, stamps),
+      pullCompletionsForTrip(tripId, uid, stamps),
     ])
   );
 }
@@ -1796,19 +1830,28 @@ export async function pullAllTripContent(uid: string, tripIds: string[]): Promis
  * non-Apple members participating in someone else's trip).
  */
 async function startTripCollaboration(uid: string, canOwnTrips: boolean, onPulled?: () => void): Promise<void> {
-  const tripIds = await pullSharedTrips(uid).catch((err) => {
+  const stamps = new StartupStamps();
+  _stamps = stamps;
+  const tripIds = await pullSharedTrips(uid, stamps).catch((err) => {
     console.error("[wish-sync] pullSharedTrips failed:", err);
     return [] as string[];
   });
+  profileStep("trips download");
   // Ticks made without Cloud Sync become this account's before anything is worked out
   await claimLocalTicks(uid).catch((err) => console.error("[wish-sync] claiming local ticks failed:", err));
-  const pullContent = await Promise.allSettled([pullAllTripContent(uid, tripIds)]);
+  const pullContent = await Promise.allSettled([pullAllTripContent(uid, tripIds, stamps)]);
   console.log("[wish-sync] pull — sharedTrips:", tripIds.length, "content:", pullContent[0].status);
+  profileStep("trip content download");
   // Once per account: the old shared ticks this device sees become this account's records
   await carryOverTicks(uid, { once: true }).catch((err) => console.error("[wish-sync] carrying ticks over failed:", err));
   onPulled?.();
 
-  // Push everything local so nothing added while offline is lost.
+  // Push what the cloud lacks or has older (made offline, or a push that
+  // failed), not everything: re-pushing every record took 13 s of each load
+  // for 9 trips (752 uploads), and a pushed copy stamps itself newest, over
+  // edits made on Pal. The rule is Pal's too (shouldPushAtStartup in
+  // shared/sync-helpers.ts, via startup-stamps.ts); a download that failed
+  // pushes nothing of its kind until the next start.
   // A trip missing `members` predates this sync model — create it fresh
   // (generates its key + owner membership) instead of pushing content-only.
   // Only an Apple-signed-in account may own a trip (see auth.ts): a guest or
@@ -1829,8 +1872,14 @@ async function startTripCollaboration(uid: string, canOwnTrips: boolean, onPulle
   const wishById = new Map(wishes.map(w => [w.id, w]));
   const packingItemById = new Map(packingItems.map(p => [p.id, p]));
 
+  const due = (kind: StampKind, tripId: string, id: string, updatedAt: number | string | undefined) =>
+    stamps.shouldPush(kind, tripId, id, updatedAt);
+  const dueSelections = selections.filter(s => due("selection", s.tripId, s.id, s.updatedAt));
+  const dueDayItems = dayItems.filter(d => due("dayItem", d.tripId, d.id, d.updatedAt));
+  const duePackingSelections = packingSelections.filter(ps => due("packingSelection", ps.tripId, ps.id, ps.updatedAt));
+  const dueCompletions = myCompletions.filter(c => due("completion", c.tripId, c.id, c.updatedAt));
   const tripPushes = trips.flatMap(t => {
-    if (t.members?.[uid]) return [pushTrip(t, uid)];
+    if (t.members?.[uid]) return due("trip", t.id, t.id, t.updatedAt) ? [pushTrip(t, uid)] : [];
     // Never uploaded, or uploaded under a different identity on this device
     // (e.g. an anonymous session before signing in with Apple). Claiming it
     // only succeeds when no cloud copy exists: Firestore rules refuse to
@@ -1838,22 +1887,25 @@ async function startTripCollaboration(uid: string, canOwnTrips: boolean, onPulle
     // never re-created as yours.
     return canOwnTrips ? [createSharedTrip(t, uid)] : [];
   });
+  const wishMirrors = selections.flatMap(s => {
+    const wish = wishById.get(s.wishId);
+    return wish && due("wishMirror", s.tripId, wish.id, wish.updatedAt) ? [pushWishMirror(s.tripId, wish, uid)] : [];
+  });
+  const packingMirrors = packingSelections.flatMap(ps => {
+    const item = packingItemById.get(ps.itemId);
+    return item && due("packingMirror", ps.tripId, item.id, item.updatedAt) ? [pushPackingItemMirror(ps.tripId, item, uid)] : [];
+  });
   await Promise.allSettled([
     ...tripPushes,
-    ...selections.map(s => pushSelection(s, uid)),
-    ...selections.flatMap(s => {
-      const wish = wishById.get(s.wishId);
-      return wish ? [pushWishMirror(s.tripId, wish, uid)] : [];
-    }),
-    ...dayItems.map(d => pushDayItem(d, uid)),
-    ...packingSelections.map(ps => pushPackingSelection(ps, uid)),
-    ...packingSelections.flatMap(ps => {
-      const item = packingItemById.get(ps.itemId);
-      return item ? [pushPackingItemMirror(ps.tripId, item, uid)] : [];
-    }),
-    ...myCompletions.map((c) => pushCompletion(c, uid)),
+    ...dueSelections.map(s => pushSelection(s, uid)),
+    ...wishMirrors,
+    ...dueDayItems.map(d => pushDayItem(d, uid)),
+    ...duePackingSelections.map(ps => pushPackingSelection(ps, uid)),
+    ...packingMirrors,
+    ...dueCompletions.map((c) => pushCompletion(c, uid)),
   ]);
-  console.log(`[wish-sync] pushed ${tripPushes.length} of ${trips.length} trips, ${selections.length} selections, ${dayItems.length} dayItems, ${packingSelections.length} packingSelections, ${myCompletions.length} completions`);
+  console.log(`[wish-sync] pushed ${tripPushes.length} of ${trips.length} trips, ${dueSelections.length} of ${selections.length} selections (${wishMirrors.length} wish mirrors), ${dueDayItems.length} of ${dayItems.length} dayItems, ${duePackingSelections.length} of ${packingSelections.length} packingSelections (${packingMirrors.length} mirrors), ${dueCompletions.length} of ${myCompletions.length} completions`);
+  profileStep("trip content upload");
 
   // subscribeToSharedTrips manages per-trip content listeners (selections,
   // day items, mirrors) internally as this account's membership changes.
@@ -1882,6 +1934,7 @@ export async function startSync(options: StartSyncOptions = {}): Promise<void> {
   console.log("[wish-sync] startSync starting for uid tail:", uid.slice(-8));
 
   stopSync();
+  profileStart();
 
   // Push what the cloud lacks or has older (items made while sync was off,
   // edits a failed push left behind), not everything: the cloud's stamp is
@@ -1896,6 +1949,7 @@ export async function startSync(options: StartSyncOptions = {}): Promise<void> {
     pullWishes(uid, wishStamps), pullPackingItems(uid, packingStamps), pullTripUsers(uid, userStamps),
   ]);
   console.log("[wish-sync] pull — wishes:", pullW.status, "packingItems:", pullPI.status, "tripUsers:", pullU.status);
+  profileStep("catalog download");
 
   const [allWishes, allPacking, allUsers] = await Promise.all([
     db.wishes.toArray(), db.packingItems.toArray(), db.users.toArray(),
@@ -1909,6 +1963,7 @@ export async function startSync(options: StartSyncOptions = {}): Promise<void> {
     ...tripUsers.map(u => pushTripUser(u, uid)),
   ]);
   console.log(`[wish-sync] pushed ${wishes.length} of ${allWishes.length} wishes, ${packingItems.length} of ${allPacking.length} packingItems, ${tripUsers.length} of ${allUsers.length} tripUsers`);
+  profileStep("catalog upload");
 
   await startTripCollaboration(uid, true, options.onPulled);
 
@@ -1919,6 +1974,7 @@ export async function startSync(options: StartSyncOptions = {}): Promise<void> {
   _unsubscribePackingItems = subscribeToPackingItems(uid);
   _unsubscribeTripUsers    = subscribeToTripUsers(uid);
   console.log("[wish-sync] all listeners started");
+  profileDone();
 }
 
 /**
@@ -1952,6 +2008,7 @@ export function stopSync(): void {
   _unsubscribeTripUsers?.();      _unsubscribeTripUsers      = null;
   unsubscribeAllTripContent();
   stopCollectionSync();
+  _stamps = null;
   // Reset after a tick — any pending error callbacks will have fired by then
   setTimeout(() => { _stopping = false; }, 500);
 }

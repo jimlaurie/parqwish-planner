@@ -337,16 +337,10 @@
     },
     "dapper-dans": {
       "name": "The Dapper Dans",
-      "status": "operating",
+      "status": "closed",
       "latitude": 33.810308,
       "duration": 20,
-      "times": [
-        "10:15",
-        "11:15",
-        "13:45",
-        "14:40",
-        "16:15"
-      ],
+      "times": [],
       "types": [
         "street show",
         "character experience"
@@ -410,20 +404,13 @@
     },
     "storytelling-royal-theatre": {
       "longitude": -117.919443,
-      "times": [
-        "10:45",
-        "11:55",
-        "13:10",
-        "14:45",
-        "15:55",
-        "17:05"
-      ],
+      "times": [],
       "types": [
         "theater show"
       ],
       "name": "Storytelling at Royal Theatre",
       "timeRanges": [],
-      "status": "operating",
+      "status": "closed",
       "apiEntityId": "72340a8a-b6d2-474f-aca5-5ea7d2d52335",
       "land": "Fantasyland",
       "duration": 25,
@@ -979,6 +966,6 @@
       "timeRanges": []
     }
   },
-  "lastUpdated": "2026-12-01T14:00:05.469Z",
-  "lastShowtimeSync": "2026-12-01T14:00:05.469Z"
+  "lastUpdated": "2026-12-02T14:00:22.279Z",
+  "lastShowtimeSync": "2026-12-02T14:00:22.279Z"
 }

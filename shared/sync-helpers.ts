@@ -155,6 +155,28 @@ export function shouldApplyRemote(
   return wouldChange(local, incoming);
 }
 
+// ==================== TRIP MIRRORS ====================
+// A trip's mirror of a catalog wish or packing item is a copy of it, pushed
+// whenever a selection of it is, with whatever copy that device had. Its
+// document stamp is the push time, so a device holding an old copy could
+// push a mirror later than the item's real edit, and the mirror then won:
+// every Planner load wrote the catalog's 28 Nov copy of a wish and then the
+// mirror's August one over it (2 Dec 2026). A mirror never takes an item
+// back to an older edit of itself.
+
+/**
+ * True when `incoming` is an older edit than `local`, by the items' own
+ * updatedAt (ms or ISO); false when either has none.
+ */
+export function isOlderEdit(
+  incoming: { updatedAt?: number | string } | undefined,
+  local: { updatedAt?: number | string } | undefined,
+): boolean {
+  const theirs = localUpdatedAtISO(incoming?.updatedAt);
+  const mine = localUpdatedAtISO(local?.updatedAt);
+  return !!theirs && !!mine && theirs < mine;
+}
+
 // ==================== PAYLOAD FACTORY ====================
 
 /**

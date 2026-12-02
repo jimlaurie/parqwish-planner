@@ -11,11 +11,13 @@ import Image from "next/image";
 import { IlloArt } from "./illustrations/illo";
 import bannerArt from "./illustrations/generated/banner";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useAppStore } from "@/lib/store";
 
 export default function HomeBanner() {
   // Phones: the skyline is a strip above the sign, anchored left so the Ferris
   // wheel and the train stay in view. Wider screens: the sign sits over the full scene.
   const wide = useMediaQuery("(min-width: 768px)");
+  const syncing = useAppStore((s) => s.syncBusy);
   return (
     <div
       className="relative w-full max-w-5xl rounded-2xl overflow-hidden mb-8"
@@ -25,6 +27,15 @@ export default function HomeBanner() {
         <IlloArt art={bannerArt} />
       ) : (
         <div className="relative h-[120px]"><IlloArt art={bannerArt} align="xMinYMax slice" /></div>
+      )}
+      {/* Start-up sync is running; the artwork waits for it (useIlloHold) */}
+      {syncing && (
+        <div role="status" data-testid="home-syncing"
+             className="absolute top-2 right-2 z-20 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+             style={{ backgroundColor: "color-mix(in srgb, var(--illo-ink) 85%, transparent)", color: "var(--illo-paper)" }}>
+          <span aria-hidden className="sync-pulse inline-block w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "var(--illo-mustard)" }} />
+          Syncing…
+        </div>
       )}
       <div className={`relative z-10 flex items-center justify-center px-4 ${wide ? "py-7" : "pb-5"}`}>
         <div

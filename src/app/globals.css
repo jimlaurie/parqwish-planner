@@ -595,6 +595,10 @@ body {
 .illo-animate .anim-counterspin { animation: illo-spin var(--t, 60s) linear infinite reverse; }
 .illo-animate .anim-glide { animation-name: illo-glide; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
 .illo-animate .anim-wipe { animation-name: illo-wipe; }
+/* The banner's "Syncing…" note: a gentle pulse (opacity only, so it stays smooth) */
+@keyframes sync-pulse { 50% { opacity: 0.35; } }
+.sync-pulse { animation: sync-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sync-pulse { animation: none; } }
 
 @keyframes illo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes illo-drop { from { transform: translateY(-36px); opacity: 0; } to { transform: none; opacity: 1; } }

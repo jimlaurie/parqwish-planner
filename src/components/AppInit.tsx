@@ -285,14 +285,16 @@ function useSyncInit() {
     // While the first download runs, Home shows "Restoring your trips…"
     // instead of the Welcome screen; cleared on download, failure, or a
     // safety timeout so a stalled connection can't leave it up forever.
-    const { setTripsRestoring } = useAppStore.getState();
+    // syncBusy stays on for the whole start-up run (Home's artwork waits for it).
+    const { setTripsRestoring, setSyncBusy } = useAppStore.getState();
     const restore = (start: (o: { onPulled: () => void }) => Promise<void>, label: string) => {
       setTripsRestoring(true);
+      setSyncBusy(true);
       const done = () => setTripsRestoring(false);
-      const timeout = setTimeout(done, RESTORE_TIMEOUT_MS);
+      const timeout = setTimeout(() => { done(); setSyncBusy(false); }, RESTORE_TIMEOUT_MS);
       start({ onPulled: done })
         .catch((err) => console.warn(`[AppInit] ${label} start failed:`, err))
-        .finally(() => { clearTimeout(timeout); done(); });
+        .finally(() => { clearTimeout(timeout); done(); setSyncBusy(false); });
     };
     const unsub = onAuthChanged((user) => {
       if (user && isSyncEnabled(user)) {

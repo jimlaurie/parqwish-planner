@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
+import { useAppStore } from "@/lib/store";
 
 export interface IlloArtData {
   label: string;
@@ -35,6 +36,17 @@ export function useMotionMode(): MotionMode {
   return new URLSearchParams(window.location.search).get("motion") === "on" ? "forced" : "still";
 }
 
+/**
+ * True while start-up sync runs (the store caps it at 15 s). The scenes' CSS
+ * animations move shapes inside an SVG, which browsers animate on the page's
+ * main thread, the same thread sync's decrypting and database writes use, so
+ * they jittered. Held, a scene shows its finished picture, still, and plays
+ * its opening once sync is done.
+ */
+export function useIlloHold(): boolean {
+  return useAppStore((s) => s.syncBusy);
+}
+
 function withAlign(svg: string, align?: string): string {
   return align ? svg.replace(/preserveAspectRatio="[^"]*"/, `preserveAspectRatio="${align}"`) : svg;
 }
@@ -42,7 +54,9 @@ function withAlign(svg: string, align?: string): string {
 /** The artwork itself. Changing `play` remounts it, which restarts the CSS animations. */
 export function IlloArt({ art, play = 0, align }: { art: IlloArtData; play?: number; align?: string }) {
   const mode = useMotionMode();
-  const className = mode === "still" ? "illo" : mode === "forced" ? "illo illo-animate illo-force" : "illo illo-animate";
+  const hold = useIlloHold();
+  // Held: the finished picture (no .illo-animate); adding the class later starts the animations from the top
+  const className = mode === "still" || hold ? "illo" : mode === "forced" ? "illo illo-animate illo-force" : "illo illo-animate";
   return (
     <div
       key={play}

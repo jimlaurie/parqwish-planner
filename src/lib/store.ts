@@ -118,6 +118,13 @@ interface AppState {
   tripsRestoring: boolean;
   setTripsRestoring: (restoring: boolean) => void;
 
+  // Session-only: true while sync's start-up run (download, push, trip
+  // content) is going, at most RESTORE_TIMEOUT_MS. Home holds its artwork's
+  // animations until it's done (the work shares the page's main thread, so
+  // they jittered) and says "Syncing…".
+  syncBusy: boolean;
+  setSyncBusy: (busy: boolean) => void;
+
   // Play phase
   selectedPlayDate: string | null;
   setSelectedPlayDate: (date: string | null) => void;
@@ -296,6 +303,8 @@ export const useAppStore = create<AppState>()(
 
       tripsRestoring: false,
       setTripsRestoring: (restoring) => set({ tripsRestoring: restoring }),
+      syncBusy: false,
+      setSyncBusy: (busy) => set({ syncBusy: busy }),
 
       // Play phase
       selectedPlayDate: null,

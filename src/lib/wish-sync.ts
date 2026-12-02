@@ -57,7 +57,7 @@ import type { TripCompletion } from "@shared/types/completion";
 import { startCollectionSync, stopCollectionSync } from "./collection-cloud";
 import { COLLECTIONS_AVAILABLE } from "./feature-flags";
 import { keepListening } from "./listener-retry";
-import { StartupStamps, type StampKind } from "./startup-stamps";
+import { StartupStamps, sameAsPulled, type StampKind } from "./startup-stamps";
 
 const firestore = getFirestore(app);
 
@@ -163,22 +163,27 @@ export async function pullWishes(uid: string, stamps?: Map<string, RemoteStamp>)
  * New/updated/deleted wishes from other devices arrive here in real time.
  * Returns an unsubscribe function.
  */
-export function subscribeToWishes(uid: string): Unsubscribe {
+export function subscribeToWishes(uid: string, pulled?: ReadonlyMap<string, RemoteStamp>): Unsubscribe {
   // Cache key as a resolved value (not a promise) so a failed derivation
   // doesn't permanently poison the keyPromise across snapshots.
   let _key: Uint8Array | null = null;
+  let firstPull = pulled; // only the first snapshot repeats what start-up's download read
 
   return onSnapshot(
     wishesCol(uid),
     async (snapshot) => {
+      const seen = firstPull;
+      firstPull = undefined;
       try {
         const changes = snapshot.docChanges();
-        console.log("[wish-sync] snapshot fired —", changes.length, "changes");
+        const fresh = changes.filter((c) => !sameAsPulled(seen, c.doc.data() as SyncedWishDoc));
+        console.log("[wish-sync] snapshot fired —", changes.length, "changes", seen ? `(${changes.length - fresh.length} already pulled)` : "");
 
+        if (!fresh.length) return;
         if (!_key) _key = await getKey(uid);
         const key = _key;
 
-        for (const change of changes) {
+        for (const change of fresh) {
           const remote = change.doc.data() as SyncedWishDoc;
 
           if (change.type === "removed" || remote.deletedAt) {
@@ -1029,15 +1034,20 @@ export async function pullTripUsers(uid: string, stamps?: Map<string, RemoteStam
   }
 }
 
-function subscribeToTripUsers(uid: string): Unsubscribe {
+function subscribeToTripUsers(uid: string, pulled?: ReadonlyMap<string, RemoteStamp>): Unsubscribe {
   let _key: Uint8Array | null = null;
+  let firstPull = pulled; // only the first snapshot repeats what start-up's download read
   return onSnapshot(
     tripUsersCol(uid),
     async (snapshot) => {
+      const seen = firstPull;
+      firstPull = undefined;
       try {
+        const fresh = snapshot.docChanges().filter((c) => !sameAsPulled(seen, c.doc.data() as SyncedWishDoc));
+        if (!fresh.length) return;
         if (!_key) _key = await getKey(uid);
         const key = _key;
-        for (const change of snapshot.docChanges()) {
+        for (const change of fresh) {
           const remote = change.doc.data() as SyncedWishDoc;
           if (change.type === "removed") continue;
           const decrypted = remote.encryptedPayload
@@ -1560,15 +1570,20 @@ export async function pullPackingItems(uid: string, stamps?: Map<string, RemoteS
   }
 }
 
-function subscribeToPackingItems(uid: string): Unsubscribe {
+function subscribeToPackingItems(uid: string, pulled?: ReadonlyMap<string, RemoteStamp>): Unsubscribe {
   let _key: Uint8Array | null = null;
+  let firstPull = pulled; // only the first snapshot repeats what start-up's download read
   return onSnapshot(
     packingItemsCol(uid),
     async (snapshot) => {
+      const seen = firstPull;
+      firstPull = undefined;
       try {
+        const fresh = snapshot.docChanges().filter((c) => !sameAsPulled(seen, c.doc.data() as SyncedWishDoc));
+        if (!fresh.length) return;
         if (!_key) _key = await getKey(uid);
         const key = _key;
-        for (const change of snapshot.docChanges()) {
+        for (const change of fresh) {
           const remote = change.doc.data() as SyncedWishDoc;
           if (change.type === "removed" || remote.deletedAt) {
             await db.packingItems.delete(remote.id);
@@ -1970,9 +1985,11 @@ export async function startSync(options: StartSyncOptions = {}): Promise<void> {
   // The collection runs on its own: its first download can take a while (lib/collection-cloud.ts)
   if (COLLECTIONS_AVAILABLE) startCollectionSync(uid).catch((err) => console.error("[wish-sync] collection sync failed:", err));
 
-  _unsubscribeWishes       = subscribeToWishes(uid);
-  _unsubscribePackingItems = subscribeToPackingItems(uid);
-  _unsubscribeTripUsers    = subscribeToTripUsers(uid);
+  // Each listener's first snapshot skips what its download just handled (only a download that finished)
+  const ifPulled = (r: PromiseSettledResult<unknown>, stamps: Map<string, RemoteStamp>) => (r.status === "fulfilled" ? stamps : undefined);
+  _unsubscribeWishes       = subscribeToWishes(uid, ifPulled(pullW, wishStamps));
+  _unsubscribePackingItems = subscribeToPackingItems(uid, ifPulled(pullPI, packingStamps));
+  _unsubscribeTripUsers    = subscribeToTripUsers(uid, ifPulled(pullU, userStamps));
   console.log("[wish-sync] all listeners started");
   profileDone();
 }

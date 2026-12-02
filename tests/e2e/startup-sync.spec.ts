@@ -3,7 +3,7 @@
 // It used to re-upload every trip record on every load: 752 uploads and
 // 13 s of a 27 s start-up for an account with 9 trips (1 Dec 2026).
 import { test, expect } from "@playwright/test";
-import { StartupStamps } from "../../src/lib/startup-stamps";
+import { StartupStamps, sameAsPulled } from "../../src/lib/startup-stamps";
 
 const PUSHED = "2026-11-30T12:00:00.000Z";
 const before = Date.parse("2026-11-30T11:00:00Z");
@@ -37,5 +37,14 @@ test.describe("start-up stamps", () => {
     expect(s.alreadySeen("trip", "t1", { id: "t1", updatedAt: "2026-11-30T12:05:00.000Z" })).toBe(false);
     expect(s.alreadySeen("trip", "t1", { id: "t1", updatedAt: PUSHED, deletedAt: PUSHED })).toBe(false);
     expect(s.alreadySeen("trip", "t2", { id: "t2", updatedAt: PUSHED })).toBe(false);
+  });
+
+  test("a catalog listener skips what the download read, and nothing without a finished download", () => {
+    const pulled = new Map([["w1", { updatedAt: PUSHED }], ["w2", { updatedAt: PUSHED, deletedAt: PUSHED }]]);
+    expect(sameAsPulled(pulled, { id: "w1", updatedAt: PUSHED })).toBe(true);
+    expect(sameAsPulled(pulled, { id: "w2", updatedAt: PUSHED, deletedAt: PUSHED })).toBe(true);
+    expect(sameAsPulled(pulled, { id: "w1", updatedAt: "2026-11-30T12:05:00.000Z" })).toBe(false); // edited since
+    expect(sameAsPulled(pulled, { id: "w3", updatedAt: PUSHED })).toBe(false); // new since
+    expect(sameAsPulled(undefined, { id: "w1", updatedAt: PUSHED })).toBe(false); // the download failed
   });
 });

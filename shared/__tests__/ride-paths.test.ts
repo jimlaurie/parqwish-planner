@@ -1,6 +1,6 @@
 import {
   dropJumps, findRideStretches, isVehicleStep, metresBetween, rideZones, ridePathPoints,
-  rideKeyOf, tickedRideKeys, trailForDisplay, walkingMetres, type LatLng, type PathPoint, type RidePathsByPark, type TrailPoint,
+  rideKeyOf, splitTrailAtRides, tickedRideKeys, trailForDisplay, trailWalkingMetres, walkingMetres, type LatLng, type PathPoint, type RidePathsByPark, type TrailPoint,
 } from "../ride-paths";
 
 // A made-up ride near Tomorrowland: a 100 m queue going north, then a 200 m ride east.
@@ -185,5 +185,41 @@ describe("ticked rides", () => {
       { itemType: "dining", completed: true, sourceId: "disneyland__cafe-orleans" },
     ];
     expect(tickedRideKeys(items)).toEqual(["disneyland/star-tours"]);
+  });
+});
+
+describe("splitTrailAtRides", () => {
+  const trail = dayAtRide(wander([33.8114, -117.9180], 21, T0 + 20_000));
+
+  test("takes the stay out and joins the ride's path to the line on each side", () => {
+    const { segments, rides } = splitTrailAtRides(trail, PATHS, TICKED);
+    expect(segments).toHaveLength(2);
+    expect(rides).toHaveLength(1);
+    expect(rides[0].rideKey).toBe("disneyland/test-ride");
+    const ride = rides[0].points;
+    expect(ride[0]).toBe(segments[0][segments[0].length - 1]);
+    expect(ride[ride.length - 1]).toBe(segments[1][0]);
+    const kept = segments.flat().length;
+    expect(kept).toBeLessThan(trail.length);
+  });
+
+  test("is one segment with no paths or no ticks", () => {
+    expect(splitTrailAtRides(trail, null, TICKED)).toEqual({ segments: [trail], rides: [] });
+    expect(splitTrailAtRides(trail, PATHS, [])).toEqual({ segments: [trail], rides: [] });
+  });
+});
+
+describe("trailWalkingMetres", () => {
+  const trail = dayAtRide(wander([33.8114, -117.9180], 21, T0 + 20_000));
+
+  test("counts less once a ticked ride's scribble is left out", () => {
+    const raw = trailWalkingMetres(trail, PATHS, []);
+    const withRide = trailWalkingMetres(trail, PATHS, TICKED);
+    expect(withRide).toBeLessThan(raw);
+    expect(withRide).toBeGreaterThan(100);
+  });
+
+  test("keep limits it to some points", () => {
+    expect(trailWalkingMetres(trail, PATHS, TICKED, () => false)).toBe(0);
   });
 });

@@ -84,6 +84,8 @@ export default function RootLayout({
               <a href="https://parqwish.com/contact.html" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--color-text-secondary)] underline">Contact & FAQ</a>
             </div>
             <p>ParQwish is an unofficial fan app and is not affiliated with, endorsed by, or sponsored by The Walt Disney Company or any of its subsidiaries.</p>
+            {/* ThemeParks.wiki's terms for free use: a linked credit wherever their data shows (hours, showtimes, wait-time stats) */}
+            <p>Park hours, showtimes and wait times powered by <a href="https://themeparks.wiki" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--color-text-secondary)] underline">ThemeParks.wiki</a></p>
             <p className="opacity-60" suppressHydrationWarning>
               v{process.env.NEXT_PUBLIC_APP_VERSION}
               {process.env.NEXT_PUBLIC_BUILD_TIME && (

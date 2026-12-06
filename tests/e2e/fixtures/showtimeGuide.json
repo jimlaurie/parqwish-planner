@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "updatedAt": "2026-10-15T13:00:00.000Z",
+ "weeks": 6,
+ "weekdays": {
+  "4": {
+   "latest": "2026-10-08",
+   "of": 1,
+   "shows": {}
+  },
+  "5": {
+   "latest": "2026-10-09",
+   "of": 1,
+   "shows": {
+    "disneyland__dapper-dans": {
+     "t": [
+      "11:00",
+      "14:20"
+     ],
+     "same": 1
+    }
+   }
+  }
+ }
+}

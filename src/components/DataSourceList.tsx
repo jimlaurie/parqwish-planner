@@ -6,7 +6,7 @@
 
 import { useEffect } from "react";
 import { describeSource, SOURCE_LABELS, useDataSources, type SourceKind } from "@/lib/data-sources";
-import { getParkData, getRideReliabilityStats, getShowtimeHistory, getWaitTimeStats } from "@/lib/park-data";
+import { getParkData, getRideReliabilityStats, getShowtimeGuide, getWaitTimeStats } from "@/lib/park-data";
 import { getWeather } from "@/lib/weather-data";
 
 const DOT: Record<SourceKind, string> = {
@@ -21,7 +21,7 @@ export default function DataSourceList() {
   const sources = useDataSources();
   useEffect(() => {
     // Each reports its source as it loads; failures are reported, not thrown
-    void Promise.allSettled([getParkData(), getShowtimeHistory(), getWaitTimeStats(), getRideReliabilityStats(), getWeather()]);
+    void Promise.allSettled([getParkData(), getShowtimeGuide(), getWaitTimeStats(), getRideReliabilityStats(), getWeather()]);
   }, []);
   if (sources.length === 0) return null;
   return (

@@ -31,7 +31,7 @@ export const SOURCE_LABELS: Record<SourceKey, string> = {
   parkData: "Rides, shows, dining, shops and places",
   shows: "Showtimes",
   restaurants: "Dining links (View, Menu, Reserve)",
-  showtimeHistory: "Showtime history (for later days)",
+  showtimeHistory: "Showtimes by weekday (for later days)",
   waitTimeStats: "Typical waits",
   rideReliability: "Ride reliability",
   weatherForecast: "Weather forecast",

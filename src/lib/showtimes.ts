@@ -3,10 +3,10 @@
 // times, or the windows a roaming show or character appears in, for ONE day:
 // the day they were synced from ThemeParks.wiki, which only publishes the
 // current day. The Planner reads that file live each day (park-data.ts),
-// falling back to its deploy's copy. For another day it uses the history the
-// sync keeps (a few weeks of daily snapshots, showtimeHistory.json): that
-// day's own record if it's past, otherwise the latest same weekday (a show
-// can be off midweek). Either way they're a guide, so the timeline suggests
+// falling back to its deploy's copy. For another day it uses the weekday guide
+// the sync publishes from its private history (showtimeGuide.json): the latest
+// same weekday's times and how many of the last six matched (a show can be off
+// midweek). Either way they're a guide, so the timeline suggests
 // them (snapping a drop to one, marking slots, chips in the edit dialog) and
 // never blocks other times. Pure functions; the data comes from
 // park-data.ts via use-show-schedules.ts.
@@ -108,17 +108,26 @@ export function showtimesNote(s: ShowSchedule | null | undefined, day: string | 
     : `No showtimes listed as of ${shortDate(syncedOn)}. Check closer to your visit.`;
 }
 
-// ==================== WEEKDAY HISTORY ====================
+// ==================== WEEKDAY GUIDE ====================
 
-/** One show's record for a day in showtimeHistory.json. */
-interface HistoryEntry {
+/** One show on a weekday in showtimeGuide.json: the latest day's times or windows, and how many of the recorded days had exactly those. */
+interface GuideEntry {
   t?: string[];
   r?: Array<{ s: string; e: string }>;
+  same: number;
 }
 
-/** showtimeHistory.json: daily snapshots, keyed date → "park__show" → times. A show missing from a day wasn't on its schedule. */
-export interface ShowtimeHistory {
-  days: Record<string, Record<string, HistoryEntry>>;
+/** One weekday: its latest recorded day, how many days are recorded (at most six), and its shows. */
+export interface WeekdayGuide {
+  latest: string;
+  of: number;
+  /** A show left out wasn't on the schedule on any of the days. */
+  shows: Record<string, GuideEntry>;
+}
+
+/** showtimeGuide.json (dland-wishes functions/showtimeHistory.js › buildGuide), keyed by weekday, "0" (Sunday) to "6". */
+export interface ShowtimeGuide {
+  weekdays: Record<string, WeekdayGuide>;
 }
 
 /** A show's times for the day being planned, and what they're based on. */
@@ -127,14 +136,13 @@ export interface ShowGuess {
   note: string;
 }
 
-const MAX_WEEKDAYS = 6;
 const CHECK_LATER = "They can change, so check closer to your visit.";
 
 function weekdayName(day: string): string {
   return new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
 }
 
-function fromEntry(entry: HistoryEntry | undefined, duration?: number): ShowSchedule {
+function fromEntry(entry: GuideEntry | undefined, duration?: number): ShowSchedule {
   return {
     times: entry?.t ?? [],
     ranges: (entry?.r ?? []).map((x) => ({ start: x.s, end: x.e })),
@@ -142,14 +150,9 @@ function fromEntry(entry: HistoryEntry | undefined, duration?: number): ShowSche
   };
 }
 
-/** The recorded days on the same weekday as `day`, newest first, at most six. */
-function sameWeekdays(history: ShowtimeHistory, day: string): string[] {
-  const weekday = new Date(`${day}T12:00:00`).getDay();
-  return Object.keys(history.days)
-    .filter((d) => new Date(`${d}T12:00:00`).getDay() === weekday)
-    .sort()
-    .reverse()
-    .slice(0, MAX_WEEKDAYS);
+/** The guide for `day`'s weekday, or null when none of that weekday is recorded. */
+function weekdayGuide(guide: ShowtimeGuide, day: string): WeekdayGuide | null {
+  return guide.weekdays[String(new Date(`${day}T12:00:00`).getDay())] ?? null;
 }
 
 /** " (the same on the last 3 Tuesdays)", or "" when there's only one to go by. */
@@ -159,34 +162,32 @@ function agreement(same: number, of: number, weekday: string): string {
 }
 
 /**
- * A show's times for `day`: the day's own (synced today, or recorded in the
- * history), else the latest same weekday in the history, else the latest
- * sync as a rough guide.
+ * A show's times for `day`: the day's own (synced today, or the latest of its
+ * weekday in the guide), else the latest same weekday in the guide, else the
+ * latest sync as a rough guide.
  */
 export function showtimesForDay(
   id: string,
   latest: ShowSchedule,
   day: string | null,
   syncedOn: string | null,
-  history: ShowtimeHistory | null,
+  guide: ShowtimeGuide | null,
 ): ShowGuess {
-  const exact = (schedule: ShowSchedule, d: string) => ({ schedule, note: showtimesNote(schedule, d, d) });
-  if (!day || day === syncedOn || !history) return { schedule: latest, note: showtimesNote(latest, day, syncedOn) };
-  if (history.days[day]) return exact(fromEntry(history.days[day][id], latest.duration), day);
-
-  const weekdays = sameWeekdays(history, day);
-  if (!weekdays.length) return { schedule: latest, note: showtimesNote(latest, day, syncedOn) };
-  const [newest] = weekdays;
-  const pick = history.days[newest][id];
-  const key = JSON.stringify(pick ?? null);
-  const same = weekdays.filter((d) => JSON.stringify(history.days[d][id] ?? null) === key).length;
-  const weekday = weekdayName(day);
+  if (!day || day === syncedOn || !guide) return { schedule: latest, note: showtimesNote(latest, day, syncedOn) };
+  const week = weekdayGuide(guide, day);
+  if (!week) return { schedule: latest, note: showtimesNote(latest, day, syncedOn) };
+  const entry = week.shows[id];
+  const pick = entry && (entry.t?.length || entry.r?.length) ? entry : undefined;
   const schedule = fromEntry(pick, latest.duration);
-  const when = `${weekday}, ${shortDate(newest)}`;
+  if (day === week.latest) return { schedule, note: showtimesNote(schedule, day, day) };
+
+  const same = entry?.same ?? week.of;
+  const weekday = weekdayName(day);
+  const when = `${weekday}, ${shortDate(week.latest)}`;
   const note = hasShowtimes(schedule)
-    ? `Showtimes from ${when}${agreement(same, weekdays.length, weekday)}. ${CHECK_LATER}`
-    : same === weekdays.length && same > 1
+    ? `Showtimes from ${when}${agreement(same, week.of, weekday)}. ${CHECK_LATER}`
+    : same === week.of && same > 1
       ? `Not on the schedule on the last ${same} ${weekday}s. ${CHECK_LATER}`
-      : `Not on the schedule on ${when}${agreement(same, weekdays.length, weekday)}. ${CHECK_LATER}`;
+      : `Not on the schedule on ${when}${agreement(same, week.of, weekday)}. ${CHECK_LATER}`;
   return { schedule, note };
 }

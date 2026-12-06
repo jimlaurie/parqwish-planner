@@ -1,6 +1,6 @@
 // ==================== PARK DATA ====================
 
-import { syncDay, type ShowtimeHistory } from "@/lib/showtimes";
+import { syncDay, type ShowtimeGuide } from "@/lib/showtimes";
 import { parkDate } from "@/lib/dates";
 import { reportSource, type DataSource, type SourceKey } from "@/lib/data-sources";
 import { DEFAULT_RESORT_ID, getResort } from "@shared/constants/resorts";
@@ -332,29 +332,34 @@ async function fetchParkFile(file: string): Promise<{ data: Record<string, unkno
   }
 }
 
-// ==================== SHOWTIME HISTORY ====================
-// A few weeks of daily showtime snapshots kept by the dland-wishes
-// syncShowtimes function (functions/showtimeHistory.js), read live from
-// Storage only: without it the Planner falls back to the latest sync.
+// ==================== SHOWTIME GUIDE ====================
+// For each weekday, the latest recorded day's showtimes and how many of the
+// last six matched, published by the dland-wishes syncShowtimes function from
+// its private history (functions/showtimeHistory.js › buildGuide), read live
+// from Storage only: without it the Planner falls back to the latest sync.
 
-const HISTORY_CACHE_KEY = cacheKey("showtime-history");
-let historyInFlight: Promise<ShowtimeHistory | null> | null = null;
+const GUIDE_CACHE_KEY = cacheKey("showtime-guide");
+let guideInFlight: Promise<ShowtimeGuide | null> | null = null;
 
-export function getShowtimeHistory(): Promise<ShowtimeHistory | null> {
-  historyInFlight ??= loadShowtimeHistory().finally(() => { historyInFlight = null; });
-  return historyInFlight;
+export function getShowtimeGuide(): Promise<ShowtimeGuide | null> {
+  guideInFlight ??= loadShowtimeGuide().finally(() => { guideInFlight = null; });
+  return guideInFlight;
 }
 
-async function loadShowtimeHistory(): Promise<ShowtimeHistory | null> {
+/** Whether the guide has today's sync in it (today is then the latest of its weekday). */
+function guideHasDay(guide: ShowtimeGuide | undefined, day: string): boolean {
+  return Object.values(guide?.weekdays ?? {}).some((w) => w.latest === day);
+}
+
+async function loadShowtimeGuide(): Promise<ShowtimeGuide | null> {
   const now = Date.now();
   const today = parkDate(new Date(now));
   try {
-    const cached = localStorage.getItem(HISTORY_CACHE_KEY);
+    const cached = localStorage.getItem(GUIDE_CACHE_KEY);
     if (cached) {
-      const entry: { data: ShowtimeHistory; timestamp: number; updatedAt?: string | null } = JSON.parse(cached);
+      const entry: { data: ShowtimeGuide; timestamp: number; updatedAt?: string | null } = JSON.parse(cached);
       const age = now - entry.timestamp;
-      const hasToday = !!entry.data?.days?.[today];
-      if (entry.data?.days && age < CACHE_TTL && (hasToday || age < STALE_SHOWTIMES_RETRY)) {
+      if (entry.data?.weekdays && age < CACHE_TTL && (guideHasDay(entry.data, today) || age < STALE_SHOWTIMES_RETRY)) {
         reportSource({ key: "showtimeHistory", kind: "cached", asOf: entry.updatedAt ?? null });
         return entry.data;
       }
@@ -362,15 +367,15 @@ async function loadShowtimeHistory(): Promise<ShowtimeHistory | null> {
   } catch { /* cache read failed */ }
 
   try {
-    const data = await fetchJson(liveUrl("showtimeHistory.json"), { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) });
-    if (!data || typeof data.days !== "object" || !data.days) throw new Error("no days");
-    const history: ShowtimeHistory = { days: data.days as ShowtimeHistory["days"] };
+    const data = await fetchJson(liveUrl("showtimeGuide.json"), { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) });
+    if (!data || typeof data.weekdays !== "object" || !data.weekdays) throw new Error("no weekdays");
+    const guide: ShowtimeGuide = { weekdays: data.weekdays as ShowtimeGuide["weekdays"] };
     const updatedAt = typeof data.updatedAt === "string" ? data.updatedAt : null;
     try {
-      localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify({ data: history, timestamp: now, updatedAt }));
+      localStorage.setItem(GUIDE_CACHE_KEY, JSON.stringify({ data: guide, timestamp: now, updatedAt }));
     } catch { /* cache write failed */ }
     reportSource({ key: "showtimeHistory", kind: "live", asOf: updatedAt });
-    return history;
+    return guide;
   } catch (err) {
     // Later days then use the latest sync's times (their note says "as of")
     reportSource({ key: "showtimeHistory", kind: "failed", asOf: null, detail: err instanceof Error ? err.message : String(err) });
@@ -460,7 +465,7 @@ const waitStatsCacheKey = cacheKey("wait-time-stats");
 export function clearParkDataCache(): void {
   try {
     localStorage.removeItem(CACHE_KEY);
-    localStorage.removeItem(HISTORY_CACHE_KEY);
+    localStorage.removeItem(GUIDE_CACHE_KEY);
     localStorage.removeItem(HOURS_CACHE_KEY);
     localStorage.removeItem(coordCacheKey);
     localStorage.removeItem(landConfigCacheKey);

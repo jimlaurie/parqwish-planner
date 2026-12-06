@@ -28,7 +28,7 @@ test("A show dropped on 1:00 PM takes its 1:10 showtime and length (the day's ow
   await expect.poll(async () => (await dayItems(page)).find((i) => i.title === "The Dapper Dans")).toMatchObject({ date: "2026-10-15", scheduledTime: "13:10", durationMinutes: 20 });
 });
 
-test("On a later Friday it uses the latest Friday's showtimes from the history", async ({ page }) => {
+test("On a later Friday it uses the latest Friday's showtimes from the weekday guide", async ({ page }) => {
   await openDay(page, "10/16");
   await dropShowOn(page, "14:00");
   await expect.poll(async () => (await dayItems(page)).find((i) => i.title === "The Dapper Dans")?.scheduledTime).toBe("14:20");

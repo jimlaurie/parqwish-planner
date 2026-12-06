@@ -2,12 +2,12 @@
 
 // ==================== SHOW SCHEDULES ====================
 // Each show's times for the day being planned (see lib/showtimes.ts): the
-// latest sync from park data plus the weekday history, found by park-data id
+// latest sync from park data plus the weekday guide, found by park-data id
 // or, for a show wish that was never linked, its name.
 
 import { useCallback, useEffect, useState } from "react";
-import { getParkData, getShowtimesSyncedAt, getShowtimeHistory } from "@/lib/park-data";
-import { syncDay, showtimesForDay, type ShowSchedule, type ShowGuess, type ShowtimeHistory } from "@/lib/showtimes";
+import { getParkData, getShowtimesSyncedAt, getShowtimeGuide } from "@/lib/park-data";
+import { syncDay, showtimesForDay, type ShowSchedule, type ShowGuess, type ShowtimeGuide } from "@/lib/showtimes";
 
 interface ShowIndex {
   /** park-data id → the latest synced schedule */
@@ -21,7 +21,7 @@ interface ShowIndex {
 /** `day` (YYYY-MM-DD) is the day being planned; omit it when only `syncedOn` is needed. */
 export function useShowSchedules(day: string | null = null) {
   const [index, setIndex] = useState<ShowIndex | null>(null);
-  const [history, setHistory] = useState<ShowtimeHistory | null>(null);
+  const [guide, setGuide] = useState<ShowtimeGuide | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +44,7 @@ export function useShowSchedules(day: string | null = null) {
         setIndex({ byId, idByName, syncedOn: syncDay(getShowtimesSyncedAt()) });
       })
       .catch((err) => console.error("[use-show-schedules] park data didn't load:", err));
-    getShowtimeHistory().then((h) => { if (!cancelled) setHistory(h); });
+    getShowtimeGuide().then((g) => { if (!cancelled) setGuide(g); });
     return () => { cancelled = true; };
   }, []);
 
@@ -54,9 +54,9 @@ export function useShowSchedules(day: string | null = null) {
       if (!index) return null;
       const id = (parkDataId && index.byId.has(parkDataId) && parkDataId) || (title && index.idByName.get(title.toLowerCase()));
       const latest = id ? index.byId.get(id) : undefined;
-      return id && latest ? showtimesForDay(id, latest, day, index.syncedOn, history) : null;
+      return id && latest ? showtimesForDay(id, latest, day, index.syncedOn, guide) : null;
     },
-    [index, history, day]
+    [index, guide, day]
   );
 
   /** Just the schedule from findShow. */

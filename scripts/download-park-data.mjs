@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 
 /**
- * Downloads park data JSON files from Firebase Storage into public/data/.
- * Runs automatically before every `npm run deploy` (see package.json).
+ * Downloads park data JSON files from Firebase Storage into public/data/,
+ * where the deploy serves them as its fallback copy.
+ * Runs before every `npm run deploy` and `npm run ship` (fresh copies), and
+ * with --if-missing before `npm run dev` and `npm run build`, so a fresh
+ * checkout has them. They aren't in git (.gitignore): they're built from
+ * ThemeParks.wiki's feed, whose terms don't allow publishing it as data, and
+ * the repo is public (dland-wishes docs/roadmap.md › 4f item 7).
  * Run manually to refresh without deploying: node scripts/download-park-data.mjs
  */
 
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, existsSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
@@ -19,6 +24,11 @@ const BASE_URL =
 const FILES = ["rides.json", "shows.json", "restaurants.json", "shops.json", "places.json", "landConfig.json", "waitTimeStats.json", "rideReliabilityStats.json", "ridePaths.json", "weather/forecast.json", "weather/normals.json"];
 
 async function main() {
+  if (process.argv.includes("--if-missing")) {
+    const missing = FILES.filter((f) => !existsSync(join(OUT_DIR, f)));
+    if (!missing.length) return;
+    console.log(`Park data missing (${missing.join(", ")}); downloading.`);
+  }
   mkdirSync(OUT_DIR, { recursive: true });
 
   const failures = [];

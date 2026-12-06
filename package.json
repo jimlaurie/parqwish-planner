@@ -3,8 +3,8 @@
   "version": "6.0.125",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build --turbopack && node -e \"const fs=require('fs');fs.writeFileSync('out/version.json',JSON.stringify({version:require('./package.json').version}))\"",
+    "dev": "node scripts/download-park-data.mjs --if-missing && next dev --turbopack",
+    "build": "node scripts/download-park-data.mjs --if-missing && next build --turbopack && node -e \"const fs=require('fs');fs.writeFileSync('out/version.json',JSON.stringify({version:require('./package.json').version}))\"",
     "start": "next start",
     "serve": "serve out -l 3000 --cors",
     "ship": "node scripts/ship.mjs",

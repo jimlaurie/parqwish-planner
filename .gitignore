@@ -44,3 +44,17 @@ next-env.d.ts
 # Playwright (npm run check)
 /test-results/
 /playwright-report/
+
+# Park data downloaded from Storage by scripts/download-park-data.mjs (ship,
+# deploy, and dev/build when missing). Built from ThemeParks.wiki's feed, which
+# their terms don't let us publish as data, so never committed to this public repo
+/public/data/rides.json
+/public/data/shows.json
+/public/data/restaurants.json
+/public/data/shops.json
+/public/data/places.json
+/public/data/landConfig.json
+/public/data/waitTimeStats.json
+/public/data/rideReliabilityStats.json
+/public/data/ridePaths.json
+/public/data/weather/

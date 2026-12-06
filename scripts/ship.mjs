@@ -20,8 +20,9 @@
  *      ~30 s; tests/e2e). Warns if shared/ differs from ../dland-wishes/shared.
  *   2. The four steps of `npm run deploy`, one at a time so a failure says
  *      which: bump version, download park data, build, Firebase upload.
- *   3. Commit "Bump version" (package.json, package-lock.json, public/data
- *      only) and push.
+ *   3. Commit "Bump version" (package.json and package-lock.json only) and
+ *      push. The downloaded park data isn't committed (.gitignore; see
+ *      scripts/download-park-data.mjs).
  *   4. Wait for https://app.parqwish.com/version.json to show the new
  *      version; warn if a dev server is running (the build replaced .next).
  */
@@ -35,7 +36,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LIVE_URL = "https://app.parqwish.com/version.json";
-const BUMP_FILES = ["package.json", "package-lock.json", "public/data"];
+const BUMP_FILES = ["package.json", "package-lock.json"];
 const FIREBASE_KEYS = [
   "NEXT_PUBLIC_FIREBASE_API_KEY", "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN", "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
   "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID", "NEXT_PUBLIC_FIREBASE_APP_ID",
@@ -174,7 +175,7 @@ function deploy() {
   step("Bump version");
   if (!run("node", ["scripts/bump-version.mjs"])) fail("Version bump failed.");
   const v = version();
-  const undo = "Undo the bump with: git checkout package.json package-lock.json public/data";
+  const undo = "Undo the bump with: git checkout package.json package-lock.json";
 
   step("Download park data");
   if (!run("node", ["scripts/download-park-data.mjs"])) fail("Park data download failed.", undo);

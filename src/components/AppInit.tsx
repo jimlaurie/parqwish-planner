@@ -12,6 +12,7 @@ import { cleanUpDiningDuplicates } from "@/lib/dining-duplicates";
 import { migratePackingCategories } from "@/lib/category-migration";
 import { carryOverTicks, completionAccount } from "@/lib/completions";
 import { pruneOldParkDataCaches } from "@/lib/park-data";
+import { countOpen } from "@/lib/open-count";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0";
 
@@ -398,6 +399,16 @@ function useTripSelection() {
   }, [hydrated, trips, currentTripId, setCurrentTripId]);
 }
 
+// ==================== OPEN COUNT ====================
+// The anonymous "opened today" count (src/lib/open-count.ts): once a park day
+// on app.parqwish.com, nothing kept about the browser.
+
+function useOpenCount() {
+  useEffect(() => {
+    countOpen();
+  }, []);
+}
+
 // ==================== APP INIT ====================
 // Client-side initialization that runs once on app mount.
 // Add any future init hooks here.
@@ -415,5 +426,6 @@ export default function AppInit() {
   useTripSelection();
   useFocusPull();
   useVersionCheck();
+  useOpenCount();
   return null;
 }

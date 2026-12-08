@@ -6,12 +6,8 @@
 // with an Undo toast; From Template opens the Edit Trip page to set the
 // real dates.
 
-/** "New Trip – Oct 13" for a YYYY-MM-DD date. */
-export function quickTripName(today: string): string {
-  const d = new Date(`${today}T12:00:00`);
-  const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return `New Trip – ${label}`;
-}
+// The default name is shared with Pal's Start a trip (shared/new-trip.ts)
+export { quickTripName } from "@shared/new-trip";
 
 /** A trip's name from its template's: "Fall Break (Template)" → "Fall Break". */
 export function nameFromTemplate(templateName: string): string {

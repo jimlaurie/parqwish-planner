@@ -401,10 +401,31 @@ export async function deleteTripRemote(tripId: string, uid: string): Promise<voi
   _tripKeyCache.delete(tripId);
 }
 
-async function applyRemoteTrip(uid: string, remote: SyncedTripDoc): Promise<void> {
+// A trip whose key wrap isn't there yet when its document arrives: Pal's
+// Start a trip writes the document, then the key wrap (as createSharedTrip
+// does), and the listener can see the first before the second. getTripKey's
+// own retries cover about a second; past that, try again a few times rather
+// than wait for the trip's next change (docs/start-trip-in-pal-design.md §4).
+const LATE_KEY_RETRY_MS = [3_000, 10_000, 30_000];
+const _lateKeyRetries = new Map<string, ReturnType<typeof setTimeout>>();
+
+function retryWhenKeyArrives(uid: string, remote: SyncedTripDoc, attempt: number): void {
+  if (attempt >= LATE_KEY_RETRY_MS.length || _lateKeyRetries.has(remote.id)) return;
+  _lateKeyRetries.set(remote.id, setTimeout(() => {
+    _lateKeyRetries.delete(remote.id);
+    applyRemoteTrip(uid, remote, attempt + 1)
+      .catch((err) => console.error("[wish-sync] late trip key retry failed:", remote.id, err));
+  }, LATE_KEY_RETRY_MS[attempt]));
+}
+
+async function applyRemoteTrip(uid: string, remote: SyncedTripDoc, lateKeyAttempt = 0): Promise<void> {
   if (remote.deletedAt) { await db.trips.delete(remote.id); return; }
   const tripKey = await getTripKey(remote.id, uid);
-  if (!tripKey) return; // no keyWrap for us yet (shouldn't happen if members includes us)
+  if (!tripKey) {
+    console.warn("[wish-sync] no trip key yet for", remote.id, "— trying again shortly");
+    retryWhenKeyArrives(uid, remote, lateKeyAttempt);
+    return;
+  }
   const decrypted = await decrypt<Omit<Trip, "members">>(remote.encryptedPayload, tripKey);
   if (!decrypted) return;
   const local = await db.trips.get(remote.id);

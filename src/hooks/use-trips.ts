@@ -10,11 +10,13 @@ import {
 } from "@/lib/wish-sync";
 import { templateContentFrom, newTripRecord, copyWishSelections, copyPackingSelections } from "@/lib/trip-template";
 import { parkToday } from "@/lib/dates";
+import { newTripId as sharedNewTripId } from "@shared/new-trip";
 
 // ==================== TEMPLATE COPYING ====================
 
+// The same id shape as Pal's Start a trip (shared/new-trip.ts)
 function newTripId(): string {
-  return `trip_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  return sharedNewTripId(Date.now());
 }
 
 /**

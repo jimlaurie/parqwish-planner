@@ -41,7 +41,7 @@ export default function PhotoPicker({
     ? photoSets.map((ps) => ps.thumbnail)
     : photos;
   const displayPhotos = hasMultiRes
-    ? photoSets.map((ps) => ps.display)
+    ? photoSets.map((ps) => ps.display || ps.thumbnail) // a synced copy may have only its thumbnail
     : photos;
   const totalPhotos = hasMultiRes ? photoSets.length : photos.length;
 

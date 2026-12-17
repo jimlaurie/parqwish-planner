@@ -187,7 +187,9 @@ export function getPhotos(
   resolution: "thumbnail" | "display" | "full" = "display"
 ): string[] {
   if (item.photoSets && item.photoSets.length > 0) {
-    return item.photoSets.map((ps) => ps[resolution]);
+    // A synced copy has only its thumbnail (Cloud Sync carries 300 px ones): use the nearest size there is
+    const order = { thumbnail: ["thumbnail", "display", "full"], display: ["display", "full", "thumbnail"], full: ["full", "display", "thumbnail"] } as const;
+    return item.photoSets.map((ps) => order[resolution].map((r) => ps[r]).find(Boolean) ?? "");
   }
   // Fall back to legacy single-res photos
   return item.photos ?? [];

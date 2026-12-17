@@ -265,6 +265,10 @@ export interface PhotoManifestEntry {
   latitude?: number;   // itemType 'photo' (Places) only — carried from the source PhotoSpot
   longitude?: number;
   capturedAt?: string; // ISO-8601, when the GPS fix was captured
+  /** A catalog photo's thumbnail key (collectionPhotoKey of the 300 px thumbnail Cloud Sync sends):
+   *  the Planner gives the thumbnail it already has this photo's larger sizes rather than adding it again
+   *  (Pal's utils/catalogPhotos.ts, 17 Dec 2026). */
+  thumbnailKey?: string;
 }
 
 export interface PhotoZipManifest {

@@ -171,7 +171,7 @@ export function useAllTripPhotos(tripId: string | null, scope: PhotoScope = "tri
       const sets = wish.photoSets?.length ? wish.photoSets : (wish.photos ?? []).map((p) => ({ thumbnail: p, display: p, full: p }));
       sets.forEach((ps, idx) => {
         out.push({
-          id: `wish_${wish.id}_${idx}`, url: ps.display, full: ps.full, thumbnail: ps.thumbnail || ps.display, caption: wish.title,
+          id: `wish_${wish.id}_${idx}`, url: ps.display || ps.thumbnail, full: ps.full || ps.display || ps.thumbnail, thumbnail: ps.thumbnail || ps.display, caption: wish.title,
           date, sourceType: "wish", itemId: wish.id, linkedItemTitle: wish.title, ...cat,
         });
       });
@@ -195,7 +195,7 @@ export function useAllTripPhotos(tripId: string | null, scope: PhotoScope = "tri
       const sets = item.photoSets?.length ? item.photoSets : (item.photos ?? []).map((p) => ({ thumbnail: p, display: p, full: p }));
       sets.forEach((ps, idx) => {
         out.push({
-          id: `packing_${item.id}_${idx}`, url: ps.display, full: ps.full, thumbnail: ps.thumbnail || ps.display, caption: item.name,
+          id: `packing_${item.id}_${idx}`, url: ps.display || ps.thumbnail, full: ps.full || ps.display || ps.thumbnail, thumbnail: ps.thumbnail || ps.display, caption: item.name,
           date, sourceType: "packing", itemId: item.id, linkedItemTitle: item.name, ...cat,
         });
       });
@@ -222,7 +222,7 @@ export function useAllTripPhotos(tripId: string | null, scope: PhotoScope = "tri
     for (const photo of rawData.tripPhotos) {
       photo.photoSets.forEach((ps, idx) => {
         out.push({
-          id: `tphoto_${photo.id}_${idx}`, url: ps.display, full: ps.full, thumbnail: ps.thumbnail || ps.display, caption: photo.caption ?? "",
+          id: `tphoto_${photo.id}_${idx}`, url: ps.display || ps.thumbnail, full: ps.full || ps.display || ps.thumbnail, thumbnail: ps.thumbnail || ps.display, caption: photo.caption ?? "",
           date: photo.date, sourceType: "tripPhoto", itemId: photo.id,
           linkedItemTitle: photo.caption ?? "Unlinked photo",
           categoryId: "unlinked", categoryLabel: "Unlinked", categoryIcon: "📷",

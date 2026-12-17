@@ -58,6 +58,7 @@ import { startCollectionSync, stopCollectionSync } from "./collection-cloud";
 import { COLLECTIONS_AVAILABLE } from "./feature-flags";
 import { keepListening } from "./listener-retry";
 import { StartupStamps, sameAsPulled, type StampKind } from "./startup-stamps";
+import { withLocalPhotoSizes } from "./photo-sizes";
 
 const firestore = getFirestore(app);
 
@@ -1579,12 +1580,8 @@ export async function pullPackingItems(uid: string, stamps?: Map<string, RemoteS
     if (!decrypted) continue;
     const local = await db.packingItems.get(remote.id);
     if (shouldApplyPackingItem(local, remote.updatedAt, decrypted)) {
-      // Preserve local full/display photos — remote only carries thumbnails
-      const mergedPhotoSets = decrypted.photoSets?.map((remote_set, idx) => ({
-        ...remote_set,
-        display: local?.photoSets?.[idx]?.display ?? remote_set.display,
-        full:    local?.photoSets?.[idx]?.full    ?? remote_set.full,
-      }));
+      // Keep this browser's full/display sizes — remote only carries thumbnails (src/lib/photo-sizes.ts)
+      const mergedPhotoSets = withLocalPhotoSizes(decrypted.photoSets, local?.photoSets);
       await db.packingItems.put({
         ...decrypted,
         photos:    local?.photos,
@@ -1618,11 +1615,7 @@ function subscribeToPackingItems(uid: string, pulled?: ReadonlyMap<string, Remot
           if (!decrypted) continue;
           const local = await db.packingItems.get(remote.id);
           if (shouldApplyPackingItem(local, remote.updatedAt, decrypted)) {
-            const mergedPhotoSets = decrypted.photoSets?.map((remote_set, idx) => ({
-              ...remote_set,
-              display: local?.photoSets?.[idx]?.display ?? remote_set.display,
-              full:    local?.photoSets?.[idx]?.full    ?? remote_set.full,
-            }));
+            const mergedPhotoSets = withLocalPhotoSizes(decrypted.photoSets, local?.photoSets);
             await db.packingItems.put({
               ...decrypted,
               photos:    local?.photos,
@@ -1765,11 +1758,7 @@ async function pullPackingItemMirrorForTrip(tripId: string, uid: string, stamps?
     const local = await db.packingItems.get(remote.id);
     // Never an older edit than this browser's: a mirror pushed late from an old copy (isOlderEdit)
     if (shouldApplyPackingItem(local, remote.updatedAt, decrypted) && !isOlderEdit(decrypted, local)) {
-      const mergedPhotoSets = decrypted.photoSets?.map((remote_set, idx) => ({
-        ...remote_set,
-        display: local?.photoSets?.[idx]?.display ?? remote_set.display,
-        full:    local?.photoSets?.[idx]?.full    ?? remote_set.full,
-      }));
+      const mergedPhotoSets = withLocalPhotoSizes(decrypted.photoSets, local?.photoSets);
       await db.packingItems.put({
         ...decrypted,
         photos:    local?.photos,
@@ -1797,11 +1786,7 @@ function subscribeToPackingItemMirrorForTrip(tripId: string, uid: string, lost: 
           if (!decrypted) continue;
           const local = await db.packingItems.get(remote.id);
           if (shouldApplyPackingItem(local, remote.updatedAt, decrypted) && !isOlderEdit(decrypted, local)) {
-            const mergedPhotoSets = decrypted.photoSets?.map((remote_set, idx) => ({
-              ...remote_set,
-              display: local?.photoSets?.[idx]?.display ?? remote_set.display,
-              full:    local?.photoSets?.[idx]?.full    ?? remote_set.full,
-            }));
+            const mergedPhotoSets = withLocalPhotoSizes(decrypted.photoSets, local?.photoSets);
             await db.packingItems.put({
               ...decrypted,
               photos:    local?.photos,

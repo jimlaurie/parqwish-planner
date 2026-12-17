@@ -42,6 +42,7 @@ import {
 import { auth } from "./auth";
 import { pushWish, pushPackingItem } from "./wish-sync";
 import { recompressDataURL, compressDataURLMultiRes, keepsOriginal, type PhotoResolutions } from "./image-utils";
+import { withImportedSizes } from "./photo-sizes";
 import { addTripPhoto } from "@/hooks/use-trip-photos";
 import { parkToday } from "./dates";
 import { selectionOwners } from "@shared/selection-owners";
@@ -1435,6 +1436,14 @@ export async function linkPhotoManifest(
           // Same photoSets-compression + migration + last-write-wins
           // reasoning as the Wish branch above.
           const newSet = await toPhotoResolutions(dataUri);
+          // Already here as the thumbnail Cloud Sync brought from Pal: give it its larger sizes, don't add it again.
+          // Only this browser's sizes change (sync carries thumbnails), so nothing is pushed.
+          const filled = withImportedSizes(existingSets, entry.thumbnailKey, newSet);
+          if (filled) {
+            await db.packingItems.put({ ...item, photoSets: filled });
+            linked++;
+            continue;
+          }
           if (alreadyHas(existingSets, existingPhotos, newSet, dataUri)) {
             const upgraded = upgradedFull(existingSets, newSet);
             if (upgraded) {

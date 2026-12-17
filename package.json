@@ -1,6 +1,6 @@
 {
   "name": "parqwish-planner",
-  "version": "6.0.128",
+  "version": "6.0.129",
   "private": true,
   "scripts": {
     "dev": "node scripts/download-park-data.mjs --if-missing && next dev --turbopack",

@@ -8,19 +8,5 @@
 
 // The default name is shared with Pal's Start a trip (shared/new-trip.ts)
 export { quickTripName } from "@shared/new-trip";
-
-/** A trip's name from its template's: "Fall Break (Template)" → "Fall Break". */
-export function nameFromTemplate(templateName: string): string {
-  return templateName.replace(/\s*\(Template\)\s*$/, "").trim() || templateName;
-}
-
-/** What a template holds, for telling templates apart: "18 wishes · 14 packing · hotel". */
-export function templateSummary(t: { wishes: number; packing: number; hotels?: unknown[]; flights?: unknown[]; notes?: string }): string {
-  const parts: string[] = [];
-  if (t.wishes) parts.push(`${t.wishes} wish${t.wishes === 1 ? "" : "es"}`);
-  if (t.packing) parts.push(`${t.packing} packing`);
-  if (t.hotels?.length) parts.push(t.hotels.length === 1 ? "hotel" : `${t.hotels.length} hotels`);
-  if (t.flights?.length) parts.push(t.flights.length === 1 ? "flight" : `${t.flights.length} flights`);
-  if (t.notes?.trim()) parts.push("notes");
-  return parts.length ? parts.join(" · ") : "Empty";
-}
+// As are the template helpers, since Pal 2.0 has templates too (shared/trip-template.ts)
+export { nameFromTemplate, templateSummary } from "@shared/trip-template";

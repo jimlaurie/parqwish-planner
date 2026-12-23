@@ -12,9 +12,8 @@ import type { TripForm } from "./use-trip-form";
 import { RESORTS_AVAILABLE } from "@/lib/feature-flags";
 import { catalogResorts } from "@/lib/resort-park-data";
 import { tripResortIds } from "@/lib/trip-resorts";
+import { TRANSPORT_TYPES } from "@shared/trip-form";
 import { Section, Field, TextArea, ItemCard, AddButton, Switch, inputClass, inputStyle, labelClass } from "./fields";
-
-const TRANSPORT_TYPES = ["Rental Car", "Uber/Lyft", "Hotel Shuttle", "Personal Vehicle", "Public Transit", "Other"];
 
 // ==================== GENERAL ====================
 

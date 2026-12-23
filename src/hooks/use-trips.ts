@@ -8,7 +8,7 @@ import {
   startSharedTripCreate, whenTripCreated, pushTrip, deleteTripRemote, deleteSelectionRemote,
   pushSelection, pushWishMirror, pushPackingSelection, pushPackingItemMirror,
 } from "@/lib/wish-sync";
-import { templateContentFrom, newTripRecord, copyWishSelections, copyPackingSelections } from "@/lib/trip-template";
+import { templateContentFrom, newTripRecord, copyWishSelections, copyPackingSelections } from "@shared/trip-template";
 import { parkToday } from "@/lib/dates";
 import { newTripId as sharedNewTripId } from "@shared/new-trip";
 

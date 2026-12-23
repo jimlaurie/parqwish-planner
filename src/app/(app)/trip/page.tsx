@@ -22,6 +22,8 @@ import { useTrips } from "@/hooks/use-trips";
 import TripEditor from "@/components/trip-editor/TripEditor";
 import { safeReturnPath, returnLabel } from "@/lib/return-path";
 import { resortIdsToSave } from "@/lib/trip-resorts";
+import { filledIn } from "@shared/trip-form";
+import { templateNameFor } from "@shared/trip-template";
 
 function Spinner() {
   return (
@@ -44,11 +46,6 @@ function NotFound({ onHome }: { onHome: () => void }) {
       </button>
     </div>
   );
-}
-
-/** Drops flight, hotel, and transport entries that were added but never filled in. */
-function filledIn<T extends object>(items: T[] | undefined): T[] | undefined {
-  return items?.filter((item) => Object.values(item).some((v) => typeof v === "string" && v.trim() !== ""));
 }
 
 /** The fields the page saves; collaboration and archiving act on their own. */
@@ -103,7 +100,7 @@ function TripPageInner() {
       onSave={save}
       onClose={goBack}
       backLabel={returnLabel(returnTo)}
-      onSaveAsTemplate={trip ? async () => { await t.saveAsTemplate(trip.id, `${trip.name} (Template)`); } : undefined}
+      onSaveAsTemplate={trip ? async () => { await t.saveAsTemplate(trip.id, templateNameFor(trip.name)); } : undefined}
       onToggleArchive={trip ? async () => {
         if (trip.isArchived) { await t.unarchiveTrip(trip.id); return; }
         await t.archiveTrip(trip.id);

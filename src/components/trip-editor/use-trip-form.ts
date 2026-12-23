@@ -11,24 +11,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Trip } from "@/lib/db";
+import { hotelsFollowingDates } from "@shared/trip-form";
 
 export type TripArrayField = "flights" | "hotels" | "transports";
-
-/**
- * Moving the trip's dates moves any hotel stay that was booked for exactly
- * the old start or end (a trip made from a template gets its hotel booked
- * for the trip's dates, first today, until the real dates are set).
- * Returns `prev.hotels` itself when nothing changes.
- */
-function hotelsFollowingDates(prev: Partial<Trip>, next: Partial<Trip>): Trip["hotels"] {
-  const moved = (from?: string, to?: string) => !!from && from !== to;
-  if (!prev.hotels?.length || (!moved(prev.startDate, next.startDate) && !moved(prev.endDate, next.endDate))) return prev.hotels;
-  return prev.hotels.map((h) => ({
-    ...h,
-    checkIn: h.checkIn && h.checkIn === prev.startDate ? next.startDate : h.checkIn,
-    checkOut: h.checkOut && h.checkOut === prev.endDate ? next.endDate : h.checkOut,
-  }));
-}
 
 const BLANK_DRAFT: Partial<Trip> = { name: "", startDate: "", endDate: "", isTemplate: false };
 

@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Trip } from "@/lib/db";
+import { tripSaveBlocker } from "@shared/trip-form";
 import { printTripReport } from "@/lib/trip-report";
 import { useTripForm } from "./use-trip-form";
 import { GeneralSection, FlightsSection, HotelsSection, TransportSection, NotesSection } from "./TripDetailSections";
@@ -41,15 +42,6 @@ interface TripEditorProps {
   onDelete?: () => Promise<void>;
 }
 
-/** Why the form can't be saved yet, or null when it can. */
-export function saveBlocker(form: Partial<Trip>): string | null {
-  if (!form.name?.trim()) return "Give the trip a name.";
-  if (form.isTemplate) return null;
-  if (!form.startDate || !form.endDate) return "Set the start and end dates.";
-  if (form.endDate < form.startDate) return "The end date is before the start date.";
-  return null;
-}
-
 export default function TripEditor(props: TripEditorProps) {
   const { trip, highlightDates, onSave, onClose } = props;
   const f = useTripForm(trip, props.newTemplate ? { isTemplate: true } : undefined);
@@ -58,7 +50,7 @@ export default function TripEditor(props: TripEditorProps) {
   const [templateSaved, setTemplateSaved] = useState(false);
   const startDateRef = useRef<HTMLInputElement>(null);
   const activeSection = useActiveSection();
-  const blocker = saveBlocker(f.form);
+  const blocker = tripSaveBlocker(f.form);
 
   useEffect(() => {
     if (highlightDates) startDateRef.current?.focus();

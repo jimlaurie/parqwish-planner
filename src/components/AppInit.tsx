@@ -394,8 +394,17 @@ function useTripSelection() {
 
   useEffect(() => {
     if (!hydrated || !trips) return;
-    const next = resolveTripSelection(currentTripId, trips, localToday());
-    if (next !== currentTripId) setCurrentTripId(next);
+    if (resolveTripSelection(currentTripId, trips, localToday()) === currentTripId) return;
+    // `trips` can be a moment behind: a trip just made is selected before the
+    // list has it, and this used to put the trip before it back (Quick Trip,
+    // 23 Dec 2026). So ask the database before changing the selection.
+    let stale = false;
+    db.trips.toArray().then((saved) => {
+      if (stale) return;
+      const next = resolveTripSelection(currentTripId, saved, localToday());
+      if (next !== currentTripId) setCurrentTripId(next);
+    }).catch((err) => console.error("[AppInit] couldn't check the selected trip:", err));
+    return () => { stale = true; };
   }, [hydrated, trips, currentTripId, setCurrentTripId]);
 }
 

@@ -37,6 +37,9 @@ interface Tab {
   icon: string;
 }
 
+/** The tab for each of Pick's type filters; "other" has none. */
+const TAB_FOR_TAG: Record<string, TabType> = { rides: "ride", shows: "show", eats: "dining", shopping: "shop", place: "place" };
+
 const TABS: Tab[] = [
   { id: "ride",   label: "Rides",  icon: "🎢" },
   { id: "show",   label: "Shows",  icon: "🎭" },
@@ -600,7 +603,11 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
 
   const [expandedState, setExpanded] = useState(false);
   const expanded = isPanel || expandedState;
-  const [activeTab, setActiveTab] = useState<TabType>("ride");
+  // Opens on the type Pick is filtered to (a Dining quick trip opens it on Dining)
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    const tags = useAppStore.getState().wishFilters.selectedTags;
+    return (tags.length === 1 && TAB_FOR_TAG[tags[0]]) || "ride";
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());

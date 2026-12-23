@@ -49,6 +49,8 @@ interface AppState {
   wishFilters: WishFilters;
   toggleFilterTag: (tagId: string) => void;
   clearFilterTags: () => void;
+  /** Filter to one tag alone, with any search cleared */
+  showOnlyTag: (tagId: string) => void;
   setShowCompleted: (show: boolean) => void;
   setSearchQuery: (query: string) => void;
   setSortBy: (sort: WishFilters["sortBy"]) => void;
@@ -204,6 +206,11 @@ export const useAppStore = create<AppState>()(
       clearFilterTags: () =>
         set((state) => ({
           wishFilters: { ...state.wishFilters, selectedTags: [] },
+        })),
+
+      showOnlyTag: (tagId) =>
+        set((state) => ({
+          wishFilters: { ...state.wishFilters, selectedTags: [tagId], searchQuery: "" },
         })),
 
       setShowCompleted: (show) =>

@@ -263,12 +263,11 @@ export default function TripSidebar({
             <button
               type="button"
               {...props}
-              className="w-full px-4 py-2.5 rounded-lg border-2 text-sm font-semibold
+              className="w-full px-4 py-2.5 rounded-lg border-2 text-sm font-semibold text-[var(--color-gold)]
                          transition-colors duration-200 cursor-pointer
                          hover:bg-[var(--color-gold)] hover:text-[var(--color-bg-deep)]"
               style={{
                 borderColor: "var(--color-gold)",
-                color: "var(--color-gold)",
               }}
             >
               + New Trip

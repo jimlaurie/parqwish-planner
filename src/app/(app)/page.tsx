@@ -6,11 +6,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "framer-motion";
 import SidebarLayout from "@/components/SidebarLayout";
 import TripSidebar from "@/components/TripSidebar";
+import QuickTripDialog from "@/components/QuickTripDialog";
 import TemplatePickerModal from "@/components/TemplatePickerModal";
 import type { NewTripActions } from "@/components/NewTripMenu";
 import { quickTripName, nameFromTemplate } from "@/lib/new-trip";
 import { localToday } from "@/lib/trip-selection";
 import { showUndoToast } from "@/lib/undo-toast";
+import { quickTripType, type QuickTripKind } from "@shared/quick-trips";
 import WelcomeCard from "@/components/WelcomeCard";
 import PartnerSidebarCard from "@/components/partner/PartnerSidebarCard";
 import HomeBanner from "@/components/home/HomeBanner";
@@ -47,9 +49,10 @@ const PORTALS: PortalConfig[] = [
 
 export default function Home() {
   const router = useRouter();
-  const { currentTripId, setCurrentTripId, tripsRestoring } =
+  const { currentTripId, setCurrentTripId, tripsRestoring, showOnlyTag } =
     useAppStore();
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [quickKind, setQuickKind] = useState<QuickTripKind | null>(null);
   const {
     trips,
     templateTrips,
@@ -122,6 +125,14 @@ export default function Home() {
 
   const defaultTemplate = templateTrips.find((t) => t.isDefaultTemplate) ?? null;
 
+  /** The toast after a quick trip: Undo deletes it and selects the trip that was selected before. */
+  const offerUndo = useCallback((id: string, name: string, previousTripId: string | null) => {
+    showUndoToast(`Created \u201C${name}\u201D`, async () => {
+      await deleteTrip(id);
+      setCurrentTripId(previousTripId);
+    });
+  }, [deleteTrip, setCurrentTripId]);
+
   /**
    * Quick Trip: one click, from the starred default template or blank, dated
    * today. It becomes the selected trip and Home stays put (dates can be set
@@ -135,12 +146,21 @@ export default function Home() {
     const id = defaultTemplate
       ? await createFromTemplate(defaultTemplate.id, name, today, today)
       : await createTrip({ name, startDate: today, endDate: today });
-    if (!id) return;
-    showUndoToast(`Created \u201C${name}\u201D`, async () => {
-      await deleteTrip(id);
-      setCurrentTripId(previousTripId);
-    });
-  }, [currentTripId, defaultTemplate, createFromTemplate, createTrip, deleteTrip, setCurrentTripId]);
+    if (id) offerUndo(id, name, previousTripId);
+  }, [currentTripId, defaultTemplate, createFromTemplate, createTrip, offerUndo]);
+
+  /** A quick trip for a day (QuickTripDialog): made, selected, and its kind's page opened. */
+  const handleQuickTripFor = useCallback(async (kind: QuickTripKind, name: string, date: string) => {
+    const previousTripId = currentTripId;
+    const id = await createTrip({ name, startDate: date, endDate: date });
+    setQuickKind(null);
+    offerUndo(id, name, previousTripId);
+    const { opens } = quickTripType(kind);
+    if (opens === "none") return;
+    if (opens === "collection") { router.push("/collection"); return; }
+    showOnlyTag(opens === "dining" ? "eats" : "shopping"); // Pick, filtered to the kind
+    router.push("/plan");
+  }, [currentTripId, createTrip, offerUndo, showOnlyTag, router]);
 
   /** From Template: the picked template's content and name, dated today. */
   const handlePickTemplate = useCallback(async (templateId: string) => {
@@ -155,6 +175,7 @@ export default function Home() {
     defaultTemplateName: defaultTemplate ? nameFromTemplate(defaultTemplate.name) : null,
     templateCount: templateTrips.length,
     onQuickTrip: handleQuickTrip,
+    onQuickTripFor: setQuickKind,
     onFromTemplate: () => setShowTemplatePicker(true),
     onFullDetail: () => router.push("/trip?new=1"),
   };
@@ -283,6 +304,8 @@ export default function Home() {
     );
   }
 
+  const quickTripDialog = <QuickTripDialog kind={quickKind} onMake={handleQuickTripFor} onClose={() => setQuickKind(null)} />;
+
   // Welcome state — no trips yet (first-time visitor). There's no sidebar
   // yet, so a partner link's card shows above the welcome instead.
   if (!loading && trips.length === 0) {
@@ -290,6 +313,7 @@ export default function Home() {
       <main className="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center px-4 py-12">
         <div className="w-full max-w-xs"><PartnerSidebarCard /></div>
         <WelcomeCard newTrip={newTrip} />
+        {quickTripDialog}
       </main>
     );
   }
@@ -337,6 +361,7 @@ export default function Home() {
         </div>
       </div>
 
+      {quickTripDialog}
       <TemplatePickerModal
         visible={showTemplatePicker}
         templates={templateTrips}

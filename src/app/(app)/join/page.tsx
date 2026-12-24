@@ -16,14 +16,7 @@ import {
 import { getInvite, acceptInvite, startCollaboratorSync, type TripInvite } from "@/lib/wish-sync";
 import { useAppStore } from "@/lib/store";
 import { FIREBASE_CONFIGURED } from "@/lib/firebase";
-
-// ==================== LINK PARSING ====================
-
-interface InviteLink {
-  tripId: string;
-  inviteId: string;
-  secret: string;
-}
+import { parseInviteLink, type InviteLink } from "@shared/trip-invites";
 
 /** Map common Firebase Auth error codes to a message that actually explains
  *  what happened, instead of a generic "try again" that hides whether this
@@ -46,17 +39,6 @@ function describeAuthError(err: unknown, fallback: string): string {
     default:
       return fallback;
   }
-}
-
-function parseInviteHash(): InviteLink | null {
-  if (typeof window === "undefined") return null;
-  const hash = window.location.hash.replace(/^#/, "");
-  const params = new URLSearchParams(hash);
-  const tripId = params.get("trip");
-  const inviteId = params.get("invite");
-  const secret = params.get("secret");
-  if (!tripId || !inviteId || !secret) return null;
-  return { tripId, inviteId, secret };
 }
 
 // ==================== PAGE ====================
@@ -90,7 +72,7 @@ export default function JoinPage() {
   // Parse the link once on mount, complete a magic-link return trip if
   // that's what brought us here, then track auth state going forward.
   useEffect(() => {
-    const parsed = parseInviteHash();
+    const parsed = parseInviteLink(window.location.href);
     setLink(parsed);
     if (!parsed) {
       setStatus("need-link");

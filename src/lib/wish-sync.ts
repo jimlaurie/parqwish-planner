@@ -31,11 +31,13 @@ import {
   where,
   onSnapshot,
   Timestamp,
+  deleteField,
   type Unsubscribe,
 } from "firebase/firestore";
 import app from "./firebase";
 import { auth, isSyncEnabled } from "./auth";
-import { deriveKey, encrypt as encryptRaw, decrypt as decryptRaw, generateRandomKey, wrapKey, unwrapKey, toBase64 } from "@shared/sync/crypto";
+import { deriveKey, encrypt as encryptRaw, decrypt as decryptRaw, generateRandomKey, wrapKey, unwrapKey } from "@shared/sync/crypto";
+import { inviteUrl, openInvite, sealInvite, type InviteRole } from "@shared/trip-invites";
 import { profileCount, profileDone, profileStart, profileStep } from "./sync-profile";
 
 // Counted for the start-up profile (sync-profile.ts): each encrypt is one upload
@@ -548,15 +550,6 @@ function inviteDocRef(tripId: string, inviteId: string) {
   return doc(firestore, "sharedTrips", tripId, "invites", inviteId);
 }
 
-// URL-safe base64 — invite secrets travel in a URL fragment, so standard
-// base64's `+`, `/`, `=` need converting. deriveKey() treats this string as
-// opaque input either way, so there's no need to convert it back to raw
-// bytes on the accepting side — the same string in both directions is
-// enough to derive the same wrapper key.
-function toUrlSafeBase64(b64: string): string {
-  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /**
  * Generate a fresh invite: a random secret (never stored), the trip key
  * wrapped with that secret, and a Firestore doc recording role + expiry.
@@ -564,7 +557,7 @@ function toUrlSafeBase64(b64: string): string {
  */
 export async function createInvite(
   tripId: string,
-  role: "editor" | "viewer",
+  role: InviteRole,
   uid: string
 ): Promise<string> {
   // An invite is useless until the trip doc and the owner's keyWrap exist
@@ -573,11 +566,7 @@ export async function createInvite(
   const tripKey = await getTripKey(tripId, uid);
   if (!tripKey) throw new Error("createInvite: no trip key — is this trip synced yet?");
 
-  const secretBytes = generateRandomKey(); // 256 bits is plenty for a 48h-lived secret
-  const secret = toUrlSafeBase64(toBase64(secretBytes));
-  const secretWrapperKey = await deriveKey(secret);
-  const wrappedKey = await wrapKey(tripKey, secretWrapperKey);
-
+  const { secret, wrappedKey } = await sealInvite(tripKey);
   const expiresAtMs = Date.now() + INVITE_TTL_MS;
   const inviteRef = doc(invitesCol(tripId));
   await setDoc(inviteRef, {
@@ -588,8 +577,8 @@ export async function createInvite(
     expiresAt: Timestamp.fromMillis(expiresAtMs),
   });
 
-  const base = typeof window !== "undefined" ? window.location.origin : "https://parqwish.com";
-  return `${base}/join#trip=${encodeURIComponent(tripId)}&invite=${encodeURIComponent(inviteRef.id)}&secret=${encodeURIComponent(secret)}`;
+  // This copy of the Planner's own address, so a link made on the beta or a dev server opens there
+  return inviteUrl({ tripId, inviteId: inviteRef.id, secret }, typeof window !== "undefined" ? window.location.origin : undefined);
 }
 
 /** Revoke an invite before it's used or expires. Owner only (enforced by rules). */
@@ -631,8 +620,7 @@ export async function acceptInvite(
   const invite = inviteSnap.data() as { role: "editor" | "viewer"; wrappedKey: string; expiresAt: Timestamp };
   if (invite.expiresAt.toMillis() < Date.now()) throw new Error("This invite has expired.");
 
-  const secretWrapperKey = await deriveKey(secret);
-  const tripKey = await unwrapKey(invite.wrappedKey, secretWrapperKey);
+  const tripKey = await openInvite(invite.wrappedKey, secret);
   if (!tripKey) throw new Error("This invite link looks corrupted — ask for a new one.");
 
   // Can't getDoc the trip first to check/merge current membership — the
@@ -691,23 +679,21 @@ export async function updateMemberDisplayName(
 }
 
 /**
- * Change an existing member's role. Firestore rules only let the trip
- * Owner's write through (see firestore.rules isOwner() branch on
- * sharedTrips/{tripId}) — a non-owner calling this gets permission-denied.
+ * Change part of one member's entry, and only that: writing the whole members
+ * map back, as this browser last saw it, took off anyone who joined meanwhile.
+ * Refuses someone who has left, whom the write would bring back in part.
  */
-export async function updateMemberRole(
-  tripId: string,
-  targetUid: string,
-  newRole: "editor" | "viewer"
-): Promise<void> {
+async function changeMember(tripId: string, targetUid: string, change: Record<string, unknown>): Promise<void> {
   const tripSnap = await getDoc(sharedTripDocRef(tripId));
   if (!tripSnap.exists()) throw new Error("This trip no longer exists.");
-  const remote = tripSnap.data() as SyncedTripDoc;
-  const existing = remote.members[targetUid];
-  if (!existing) throw new Error("That person is no longer a member.");
-  await updateDoc(sharedTripDocRef(tripId), {
-    members: { ...remote.members, [targetUid]: { ...existing, role: newRole } },
-  });
+  if (!(tripSnap.data() as SyncedTripDoc).members[targetUid]) throw new Error("That person is no longer a member.");
+  await updateDoc(sharedTripDocRef(tripId),
+    Object.fromEntries(Object.entries(change).map(([field, value]) => [`members.${targetUid}.${field}`, value])));
+}
+
+/** Change a member's role. Owner-only: firestore.rules refuses anyone else. */
+export async function updateMemberRole(tripId: string, targetUid: string, newRole: InviteRole): Promise<void> {
+  await changeMember(tripId, targetUid, { role: newRole });
 }
 
 /**
@@ -717,15 +703,7 @@ export async function updateMemberRole(
  * firestore.rules like updateMemberRole.
  */
 export async function updateMemberHousehold(tripId: string, targetUid: string, household: string | undefined): Promise<void> {
-  const tripSnap = await getDoc(sharedTripDocRef(tripId));
-  if (!tripSnap.exists()) throw new Error("This trip no longer exists.");
-  const remote = tripSnap.data() as SyncedTripDoc;
-  const existing = remote.members[targetUid];
-  if (!existing) throw new Error("That person is no longer a member.");
-  const entry: TripMember = { ...existing };
-  if (household && household !== targetUid) entry.household = household;
-  else delete entry.household;
-  await updateDoc(sharedTripDocRef(tripId), { members: { ...remote.members, [targetUid]: entry } });
+  await changeMember(tripId, targetUid, { household: household && household !== targetUid ? household : deleteField() });
 }
 
 /**
@@ -736,12 +714,7 @@ export async function updateMemberHousehold(tripId: string, targetUid: string, h
  * data already on a device you don't control).
  */
 export async function removeMember(tripId: string, targetUid: string): Promise<void> {
-  const tripSnap = await getDoc(sharedTripDocRef(tripId));
-  if (!tripSnap.exists()) throw new Error("This trip no longer exists.");
-  const remote = tripSnap.data() as SyncedTripDoc;
-  const updated = { ...remote.members };
-  delete updated[targetUid];
-  await updateDoc(sharedTripDocRef(tripId), { members: updated });
+  await updateDoc(sharedTripDocRef(tripId), { [`members.${targetUid}`]: deleteField() });
 }
 
 // ==================== TRIP WISH SELECTIONS ====================

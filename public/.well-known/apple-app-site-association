@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["B9C6BKB2UY.com.parqwish.pal"],
+        "components": [
+          { "/": "/join*", "?": { "oobCode": "?*" }, "exclude": true, "comment": "The Planner's email sign-in, on its way back to its own Join page" },
+          { "/": "/join", "comment": "A trip invite: opens in Pal on an iPhone that has it" }
+        ]
+      }
+    ]
+  }
+}

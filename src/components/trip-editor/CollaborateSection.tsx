@@ -11,11 +11,13 @@
 import { useEffect, useState } from "react";
 import type { Trip } from "@/lib/db";
 import type { TripMember, TripMemberRole } from "@shared/types/trip";
+import { memberFamily, memberLabel, memberList, ROLE_DETAILS, ROLE_LABELS, type InviteRole, type MemberFamily } from "@shared/trip-invites";
 import { auth, canCollaborate } from "@/lib/auth";
 import { createInvite, updateMemberRole, updateMemberDisplayName, updateMemberHousehold, removeMember } from "@/lib/wish-sync";
 import { Section, labelClass } from "./fields";
 
-const ROLE_LABEL: Record<TripMemberRole, string> = { owner: "👑 Owner", editor: "✏️ Editor", viewer: "👀 Viewer" };
+const ROLE_ICON: Record<TripMemberRole, string> = { owner: "👑", editor: "✏️", viewer: "👀" };
+const roleLabel = (role: TripMemberRole) => `${ROLE_ICON[role]} ${ROLE_LABELS[role]}`;
 
 function Notice({ icon, title, body }: { icon: string; title: string; body: string }) {
   return (
@@ -69,7 +71,7 @@ function Roster({ trip, isOwnerView }: { trip: Trip; isOwnerView: boolean }) {
     setError(null);
     try { await action(); } catch { setError(failure); } finally { setBusyUid(null); }
   };
-  const changeRole = (uid: string, role: "editor" | "viewer") =>
+  const changeRole = (uid: string, role: InviteRole) =>
     run(uid, () => updateMemberRole(trip.id, uid, role), "Couldn't update that person's role — please try again.");
   const remove = (uid: string) => {
     if (confirmRemoveUid !== uid) { setConfirmRemoveUid(uid); return; }
@@ -83,21 +85,21 @@ function Roster({ trip, isOwnerView }: { trip: Trip; isOwnerView: boolean }) {
   const changeHousehold = (uid: string, household: string) =>
     run(uid, () => updateMemberHousehold(trip.id, uid, household || undefined), "Couldn't change that person's family — please try again.");
 
-  const rows = Object.entries(trip.members).sort(([, a], [, b]) =>
-    a.role === "owner" ? -1 : b.role === "owner" ? 1 : a.joinedAt.localeCompare(b.joinedAt));
-  const households = memberHouseholds(trip.members);
+  const members = trip.members;
+  const me = auth.currentUser?.uid;
+  const rows = memberList(members);
   return (
     <div className="flex flex-col gap-2">
       <span className={labelClass} style={{ color: "var(--color-text-secondary)" }}>Who has access</span>
       {rows.map(([uid, member]) => (
         <MemberRow
-          key={uid} uid={uid} member={member} isOwnerView={isOwnerView} busy={busyUid === uid}
+          key={uid} uid={uid} member={member} label={memberLabel(members, uid, me)} isOwnerView={isOwnerView} busy={busyUid === uid}
           confirmingRemove={confirmRemoveUid === uid}
           editingName={editingNameUid === uid} nameDraft={nameDraft} onNameDraft={setNameDraft}
           onStartEditName={() => { setEditingNameUid(uid); setNameDraft(member.displayName ?? ""); setError(null); }}
           onCancelEditName={() => setEditingNameUid(null)} onSaveName={() => saveName(uid)}
           onChangeRole={() => changeRole(uid, member.role === "editor" ? "viewer" : "editor")} onRemove={() => remove(uid)}
-          household={households.of(uid)} canChangeHousehold={isOwnerView && rows.length > 1}
+          household={memberFamily(members, uid, me)} canChangeHousehold={isOwnerView && rows.length > 1}
           onChangeHousehold={(h) => changeHousehold(uid, h)}
         />
       ))}
@@ -112,54 +114,17 @@ function Roster({ trip, isOwnerView }: { trip: Trip; isOwnerView: boolean }) {
   );
 }
 
-// ==================== HOUSEHOLDS ====================
-
-/** A member's household on the roster: who else is in it, and the families they could join. */
-interface MemberHousehold {
-  /** "" when they head their own family, else the uid of the family's first account */
-  value: string;
-  /** The others in their family */
-  with: string[];
-  options: Array<{ value: string; label: string }>;
-}
-
-const memberLabel = (members: Record<string, TripMember>, uid: string): string =>
-  uid === auth.currentUser?.uid ? "You" : members[uid]?.displayName || `…${uid.slice(-8)}`;
-
-/** Each member's family on the trip (TripMember.household), for the roster. */
-function memberHouseholds(members: Record<string, TripMember>): { of: (uid: string) => MemberHousehold } {
-  const anchorOf = (uid: string) => members[uid]?.household ?? uid;
-  const accountsIn = (anchor: string) => Object.keys(members).filter((id) => anchorOf(id) === anchor);
-  const names = (ids: string[]) => ids.map((id) => memberLabel(members, id)).join(", ");
-  const anchors = [...new Set(Object.keys(members).map(anchorOf))];
-  return {
-    of: (uid) => {
-      const mine = anchorOf(uid);
-      const others = accountsIn(mine).filter((id) => id !== uid);
-      const joinable = anchors.filter((a) => a !== mine && a !== uid)
-        .map((a) => ({ value: a, label: `Same family as ${names(accountsIn(a))}` }));
-      const current = mine === uid ? [] : [{ value: mine, label: `Same family as ${names(others)}` }];
-      return {
-        value: mine === uid ? "" : mine,
-        with: others.map((id) => memberLabel(members, id)),
-        options: [{ value: "", label: "Own family" }, ...current, ...joinable],
-      };
-    },
-  };
-}
-
 interface MemberRowProps {
-  uid: string; member: TripMember; isOwnerView: boolean; busy: boolean; confirmingRemove: boolean;
+  uid: string; member: TripMember; label: string; isOwnerView: boolean; busy: boolean; confirmingRemove: boolean;
   editingName: boolean; nameDraft: string; onNameDraft: (v: string) => void;
   onStartEditName: () => void; onCancelEditName: () => void; onSaveName: () => void;
   onChangeRole: () => void; onRemove: () => void;
-  household: MemberHousehold; canChangeHousehold: boolean; onChangeHousehold: (household: string) => void;
+  household: MemberFamily; canChangeHousehold: boolean; onChangeHousehold: (household: string) => void;
 }
 
 function MemberRow(p: MemberRowProps) {
   const isMe = p.uid === auth.currentUser?.uid;
   const canManage = p.isOwnerView && p.member.role !== "owner" && !isMe;
-  const label = isMe ? "You" : p.member.displayName || `…${p.uid.slice(-8)}`;
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: "var(--color-surface-raised)" }}>
       {p.editingName ? (
@@ -177,19 +142,19 @@ function MemberRow(p: MemberRowProps) {
       ) : (
         <div className="min-w-0">
           <p className="text-sm font-medium truncate flex items-center gap-1.5" style={{ color: "var(--color-text-primary)" }}>
-            {label}
+            {p.label}
             {isMe && (
               <button type="button" onClick={p.onStartEditName} className="text-[10px] font-normal cursor-pointer underline decoration-dotted"
                       style={{ color: "var(--color-text-dim)" }}>edit</button>
             )}
           </p>
           <p className="text-[11px]" style={{ color: "var(--color-text-dim)" }}>
-            {ROLE_LABEL[p.member.role]} · joined {new Date(p.member.joinedAt).toLocaleDateString()}
+            {roleLabel(p.member.role)} · joined {new Date(p.member.joinedAt).toLocaleDateString()}
             {!p.canChangeHousehold && p.household.with.length > 0 && ` · \u{1F3E0} family with ${p.household.with.join(", ")}`}
           </p>
           {p.canChangeHousehold && (
             <select value={p.household.value} disabled={p.busy} onChange={(e) => p.onChangeHousehold(e.target.value)}
-                    aria-label={`${label}'s family on this trip`}
+                    aria-label={`${p.label}'s family on this trip`}
                     className="mt-1 max-w-full text-[11px] rounded-lg px-2 py-1 border cursor-pointer disabled:opacity-40"
                     style={{ backgroundColor: "var(--color-bg-deep)", color: "var(--color-text-secondary)", borderColor: "var(--color-border-input)" }}>
               {p.household.options.map((o) => <option key={o.value} value={o.value}>{"\u{1F3E0}"} {o.label}</option>)}
@@ -218,7 +183,7 @@ function MemberRow(p: MemberRowProps) {
 // ==================== INVITES ====================
 
 function InviteForm({ trip }: { trip: Trip }) {
-  const [role, setRole] = useState<"editor" | "viewer">("editor");
+  const [role, setRole] = useState<InviteRole>("editor");
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -253,12 +218,12 @@ function InviteForm({ trip }: { trip: Trip }) {
             <button key={r} type="button" onClick={() => { setRole(r); setLink(null); }} aria-pressed={role === r}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-colors duration-200 border ${role === r ? "bg-[var(--color-gold)]" : "hover:bg-white/5"}`}
                     style={{ color: role === r ? "var(--color-bg-deep)" : "var(--color-text-secondary)", borderColor: role === r ? "var(--color-gold)" : "var(--color-border-input)" }}>
-              {r === "editor" ? "✏️ Editor" : "👀 Viewer"}
+              {roleLabel(r)}
             </button>
           ))}
         </div>
         <p className="text-xs mt-1.5" style={{ color: "var(--color-text-dim)" }}>
-          {role === "editor" ? "Can add, edit, and check off items. Trip dates and travel details stay owner-only." : "Can view everything but can't make changes."}
+          {ROLE_DETAILS[role]}
         </p>
       </div>
       {!link ? (

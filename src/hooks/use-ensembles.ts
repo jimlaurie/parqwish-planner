@@ -6,6 +6,8 @@ import { useAppStore } from "@/lib/store";
 import type { TripPackingSelection } from "@shared/types/packing";
 import { auth, canCollaborate } from "@/lib/auth";
 import { pushPackingSelection, pushPackingItemMirror } from "@/lib/wish-sync";
+import { removeEnsemble, saveEnsembles } from "@/lib/ensemble-cloud";
+import { editEnsemble, newEnsemble } from "@shared/ensembles";
 import { hasOwner, addSelectionOwner } from "@shared/selection-owners";
 
 // ==================== TYPES ====================
@@ -55,66 +57,36 @@ export function useEnsembles() {
 
   // ==================== CRUD ====================
 
+  // Saved through lib/ensemble-cloud.ts, which also sends them to Cloud Sync
+
   const createEnsemble = async (data: EnsembleFormData): Promise<string> => {
-    const now = Date.now();
-    const id = `ensemble_${now}_${Math.random().toString(36).slice(2, 8)}`;
-    await db.ensembles.add({
-      id,
-      name: data.name,
-      description: data.description,
-      itemIds: data.itemIds,
-      coverPhoto: data.coverPhoto,
-      userId: useAppStore.getState().currentUserId,
-      createdAt: now,
-      updatedAt: now,
-    });
-    return id;
+    const ensemble: Ensemble = { ...newEnsemble(data, useAppStore.getState().currentUserId, Date.now()), coverPhoto: data.coverPhoto };
+    await saveEnsembles([ensemble]);
+    return ensemble.id;
   };
 
-  const updateEnsemble = async (
-    id: string,
-    data: Partial<EnsembleFormData>
-  ) => {
-    await db.ensembles.update(id, {
-      ...data,
-      updatedAt: Date.now(),
-    });
+  /** Change a stored ensemble; nothing happens if it's gone, or `change` finds nothing to do (null). */
+  const changeEnsemble = async (id: string, change: (e: Ensemble) => Partial<EnsembleFormData> | null) => {
+    const ensemble = await db.ensembles.get(id);
+    const changes = ensemble && change(ensemble);
+    if (!changes) return;
+    const { coverPhoto = ensemble.coverPhoto, ...fields } = changes;
+    await saveEnsembles([{ ...editEnsemble(ensemble, fields, Date.now()), coverPhoto }]);
   };
 
-  const deleteEnsemble = async (id: string) => {
-    await db.ensembles.delete(id);
-  };
+  const updateEnsemble = (id: string, data: Partial<EnsembleFormData>) => changeEnsemble(id, () => data);
+
+  const deleteEnsemble = (id: string) => removeEnsemble(id);
 
   // ==================== ITEM MANAGEMENT ====================
 
-  const addItemToEnsemble = async (ensembleId: string, itemId: string) => {
-    const ensemble = await db.ensembles.get(ensembleId);
-    if (!ensemble) return;
-    if (ensemble.itemIds.includes(itemId)) return; // Already in ensemble
-    await db.ensembles.update(ensembleId, {
-      itemIds: [...ensemble.itemIds, itemId],
-      updatedAt: Date.now(),
-    });
-  };
+  const addItemToEnsemble = (ensembleId: string, itemId: string) =>
+    changeEnsemble(ensembleId, (e) => (e.itemIds.includes(itemId) ? null : { itemIds: [...e.itemIds, itemId] }));
 
-  const removeItemFromEnsemble = async (
-    ensembleId: string,
-    itemId: string
-  ) => {
-    const ensemble = await db.ensembles.get(ensembleId);
-    if (!ensemble) return;
-    await db.ensembles.update(ensembleId, {
-      itemIds: ensemble.itemIds.filter((id) => id !== itemId),
-      updatedAt: Date.now(),
-    });
-  };
+  const removeItemFromEnsemble = (ensembleId: string, itemId: string) =>
+    changeEnsemble(ensembleId, (e) => ({ itemIds: e.itemIds.filter((id) => id !== itemId) }));
 
-  const reorderItems = async (ensembleId: string, newItemIds: string[]) => {
-    await db.ensembles.update(ensembleId, {
-      itemIds: newItemIds,
-      updatedAt: Date.now(),
-    });
-  };
+  const reorderItems = (ensembleId: string, newItemIds: string[]) => changeEnsemble(ensembleId, () => ({ itemIds: newItemIds }));
 
   // ==================== TRIP INTEGRATION ====================
 

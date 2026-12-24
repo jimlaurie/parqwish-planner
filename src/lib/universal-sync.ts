@@ -3,7 +3,8 @@
 // Mirrors mobile's utils/UniversalSync.js for the PWA side.
 
 import { pwaToSyncPayload, syncPayloadToPwa, linkPhotoManifest } from "./sync-translate";
-import db from "./db";
+import db, { type Ensemble } from "./db";
+import { saveEnsembles } from "./ensemble-cloud";
 import { adoptImportedTicks } from "./trip-ticks";
 import { useAppStore } from "./store";
 import type {
@@ -793,7 +794,7 @@ export async function importCatalog(
       const existing = await db.ensembles.get(ens.id);
       if (existing) continue;
     }
-    await db.ensembles.put(e as never);
+    await saveEnsembles([e as unknown as Ensemble]); // its own store, so Cloud Sync sends it
     counts.ensembles++;
   }
 

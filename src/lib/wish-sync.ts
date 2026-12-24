@@ -52,6 +52,7 @@ import type { PackingItem, TripPackingSelection } from "@shared/types/packing";
 import { isOlderEdit, shouldApplyRemote, shouldPushAtStartup, type RemoteStamp } from "@shared/sync-helpers";
 import db, { type User, type TripTrail } from "./db";
 import { isSameRecording, legacyTrailRowId, trailDocId, trailRowId } from "./trail-ids";
+import { startEnsembleSync, stopEnsembleSync } from "./ensemble-cloud";
 import { reassignRemovedUser } from "./reassign-user";
 import { applyCompletion, carryOverTicks, claimLocalTicks, completionAccount, refreshTicks, withHouseholdPacked, withHouseholdTick } from "./completions";
 import { isValidCompletion } from "@shared/completions";
@@ -1521,7 +1522,8 @@ function stripPackingPhotos(item: PackingItem): PackingItem {
 
 export async function pushPackingItem(item: PackingItem, uid: string): Promise<void> {
   const key = await getKey(uid);
-  const encryptedPayload = await encrypt(stripPackingPhotos(item), key);
+  // Whose it is goes with the account's own copy only: a trip's copy is read by others, whose Trip User ids aren't ours
+  const encryptedPayload = await encrypt({ ...stripPackingPhotos(item), userId: item.userId }, key);
   await setDoc(packingItemDocRef(uid, item.id), {
     id: item.id,
     encryptedPayload,
@@ -1557,6 +1559,7 @@ export async function pullPackingItems(uid: string, stamps?: Map<string, RemoteS
       const mergedPhotoSets = withLocalPhotoSizes(decrypted.photoSets, local?.photoSets);
       await db.packingItems.put({
         ...decrypted,
+        userId:    decrypted.userId ?? local?.userId,
         photos:    local?.photos,
         photoSets: mergedPhotoSets?.length ? mergedPhotoSets : decrypted.photoSets,
       });
@@ -1591,6 +1594,7 @@ function subscribeToPackingItems(uid: string, pulled?: ReadonlyMap<string, Remot
             const mergedPhotoSets = withLocalPhotoSizes(decrypted.photoSets, local?.photoSets);
             await db.packingItems.put({
               ...decrypted,
+              userId:    decrypted.userId ?? local?.userId,
               photos:    local?.photos,
               photoSets: mergedPhotoSets?.length ? mergedPhotoSets : decrypted.photoSets,
             });
@@ -1968,6 +1972,9 @@ export async function startSync(options: StartSyncOptions = {}): Promise<void> {
   // The collection runs on its own: its first download can take a while (lib/collection-cloud.ts)
   if (COLLECTIONS_AVAILABLE) startCollectionSync(uid).catch((err) => console.error("[wish-sync] collection sync failed:", err));
 
+  // After the catalog, whose items they list (lib/ensemble-cloud.ts)
+  startEnsembleSync(uid).catch((err) => console.error("[wish-sync] ensemble sync failed:", err));
+
   // Each listener's first snapshot skips what its download just handled (only a download that finished)
   const ifPulled = (r: PromiseSettledResult<unknown>, stamps: Map<string, RemoteStamp>) => (r.status === "fulfilled" ? stamps : undefined);
   _unsubscribeWishes       = subscribeToWishes(uid, ifPulled(pullW, wishStamps));
@@ -2008,6 +2015,7 @@ export function stopSync(): void {
   _unsubscribeTripUsers?.();      _unsubscribeTripUsers      = null;
   unsubscribeAllTripContent();
   stopCollectionSync();
+  stopEnsembleSync();
   _stamps = null;
   // Reset after a tick — any pending error callbacks will have fired by then
   setTimeout(() => { _stopping = false; }, 500);

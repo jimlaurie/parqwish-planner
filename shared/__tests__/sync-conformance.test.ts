@@ -12,7 +12,9 @@ import {
   collectionStartupPush,
   shouldPushCollectionSettings,
 } from "../collection-sync";
+import { ensembleFromCloud, ensembleStamp, ensembleStartupPlan } from "../ensembles";
 import type { CollectionItem, CollectionSettings } from "../types/collection";
+import type { Ensemble } from "../types/packing";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -60,6 +62,17 @@ const collectionSettings: SyncContract<CollectionSettings> = {
   applied: (local, incoming) => collectionSettingsFromCloud(incoming, local) ?? local ?? incoming,
 };
 
+/** Ensembles: pushed with their own updatedAt, as collection items are. */
+const ensembles: SyncContract<Ensemble> = {
+  path: "users/{id}/ensembles",
+  edited: (at, v) => ({ id: "ens_1", name: v === "a" ? "Day 1" : "Day 1 (rain)", itemIds: ["outfit_1"], userId: "user_primary", createdAt: at, updatedAt: at }),
+  shouldPush: (local, remote) =>
+    ensembleStartupPlan([local], new Map<string, RemoteStamp>(remote ? [[local.id, remote]] : []), {}).save.length === 1,
+  pushedStamp: (local) => ensembleStamp(local),
+  shouldApply: (local, _stamp, incoming) => ensembleFromCloud(incoming, local) !== null,
+  applied: (local, incoming) => ensembleFromCloud(incoming, local) ?? local ?? incoming,
+};
+
 describe("the sync contract", () => {
   it("has ten rules", () => {
     expect(SYNC_CONTRACT_RULES).toHaveLength(10);
@@ -85,6 +98,10 @@ describe("the sync contract", () => {
   it("holds for collection items and the collection settings", () => {
     expect(checkSyncContract(collectionItems)).toEqual([]);
     expect(checkSyncContract(collectionSettings)).toEqual([]);
+  });
+
+  it("holds for ensembles", () => {
+    expect(checkSyncContract(ensembles)).toEqual([]);
   });
 });
 

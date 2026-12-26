@@ -3,7 +3,7 @@
 // data files and nightly ride stats, read live from Storage under the
 // resort's dataPath (data/resorts/knotts/rides.json, published by the
 // dland-wishes onResortDataUpdate and stats functions). Disneyland Resort
-// goes through park-data.ts as before, with its bundled copies and caches.
+// goes through park-data.ts as before, with its deployed copies and caches.
 //
 // There are no deployed copies of other resorts' files yet, so a failed
 // read is reported as a failure (the Catalog says so), never as an empty

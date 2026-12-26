@@ -105,6 +105,10 @@ interface AppState {
   // Day); one choice for every tab; empty = all shown
   hiddenCatalogStatuses: string[];
   setHiddenCatalogStatuses: (statuses: string[]) => void;
+  // "Not available" ticked in the same lists: also shows what isn't there
+  // on the days being planned (lib/item-availability.ts)
+  showNotAvailable: boolean;
+  setShowNotAvailable: (show: boolean) => void;
 
   // Partner branding (lib/partners.ts): set by a /with/<id> partner link,
   // persisted so the guest keeps seeing their partner; null = no partner
@@ -302,6 +306,8 @@ export const useAppStore = create<AppState>()(
 
       hiddenCatalogStatuses: [],
       setHiddenCatalogStatuses: (statuses) => set({ hiddenCatalogStatuses: statuses }),
+      showNotAvailable: false,
+      setShowNotAvailable: (show) => set({ showNotAvailable: show }),
 
       partnerId: null,
       setPartnerId: (id) => set({ partnerId: id }),
@@ -361,6 +367,7 @@ export const useAppStore = create<AppState>()(
         catalogView: state.catalogView,
         collectionView: state.collectionView,
         hiddenCatalogStatuses: state.hiddenCatalogStatuses,
+        showNotAvailable: state.showNotAvailable,
         partnerId: state.partnerId,
       }),
     }

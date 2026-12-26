@@ -4,6 +4,7 @@ import { syncDay, type ShowtimeGuide } from "@/lib/showtimes";
 import { parkDate } from "@/lib/dates";
 import { reportSource, type DataSource, type SourceKey } from "@/lib/data-sources";
 import { DEFAULT_RESORT_ID, getResort } from "@shared/constants/resorts";
+import type { ItemDateEntry } from "@shared/item-dates";
 
 // Served from public/data/ (downloaded from Firebase Storage via scripts/download-park-data.mjs)
 const BASE_URL = "/data";
@@ -13,10 +14,14 @@ const BASE_URL = "/data";
 // Planner's origins and localhost:3000 thanks to the bucket's CORS rule
 // (dland-wishes docs/changelog.md, "CORS Rule on the Storage Bucket").
 const LIVE_BASE_URL = "https://storage.googleapis.com/my-tour-guide-backend.firebasestorage.app/data";
-/** Files read live, falling back to the deploy's copy in public/data/:
- *  showtimes change daily, and restaurants carry Disney's View/Menu/Reserve
- *  links, which the publish step adds and refreshes nightly. */
-const LIVE_FILES = new Set<string>(["shows.json", "restaurants.json"]);
+/** Every file is read live, falling back to the deploy's copy in public/data/,
+ *  and reported under these names: showtimes change daily, restaurants carry
+ *  Disney's View/Menu/Reserve links, and any item's dates (refurbishments,
+ *  seasons, closures) can be entered in Admin between two releases. */
+const FILE_SOURCE: Record<ParkFile, SourceKey> = {
+  "shows.json": "shows", "restaurants.json": "restaurants",
+  "rides.json": "parkData", "shops.json": "parkData", "places.json": "parkData",
+};
 const DISNEY_SITE = "https://disneyland.disney.go.com";
 export const LIVE_TIMEOUT_MS = 8000;
 
@@ -31,6 +36,7 @@ export function liveUrl(path: string): string {
 }
 
 export const FILES = ["rides.json", "shows.json", "restaurants.json", "shops.json", "places.json"] as const;
+type ParkFile = (typeof FILES)[number];
 
 // ==================== CACHE KEYS ====================
 // Every localStorage cache here is keyed to the build's version, so each
@@ -87,7 +93,12 @@ export interface ParkDataItem {
   stops?: ParkDataStop[];
 
   // Rich detail fields from park data JSON
+  /** Today's answer; an item with `dates` goes by those for any other day (lib/item-availability.ts) */
   status?: string;
+  /** Its seasons, refurbishments, retirement and opening, from Admin (shared/item-dates.ts) */
+  dates?: ItemDateEntry[];
+  /** Runs on some days only, with no dates to give */
+  someDays?: boolean;
 
   // Rides
   rideType?: string;
@@ -154,6 +165,8 @@ interface RawParkEntity {
   longitude?: number;
   stops?: ParkDataStop[];
   status?: string;
+  dates?: ItemDateEntry[];
+  someDays?: boolean;
   // rides
   type?: string;
   hasLL?: boolean;
@@ -206,6 +219,8 @@ export function flattenParkData(
         land: entity.land ?? "Unknown",
         ...(entity.category ? { category: entity.category } : {}),
         ...(entity.status ? { status: entity.status } : {}),
+        ...(Array.isArray(entity.dates) && entity.dates.length > 0 ? { dates: entity.dates } : {}),
+        ...(entity.someDays ? { someDays: true } : {}),
       };
 
       if (entity.latitude != null && entity.longitude != null) {
@@ -260,7 +275,7 @@ export function flattenParkData(
 interface CacheEntry {
   data: ParkDataItem[];
   timestamp: number;
-  /** Where the live files came from when this was saved, and the bundled files' date */
+  /** Where the files came from when this was saved */
   sources?: DataSource[];
   /** shows.json's lastShowtimeSync: when its showtimes were fetched (they're that day's schedule). */
   showtimesSyncedAt?: string | null;
@@ -295,41 +310,52 @@ export async function fetchJson(url: string, init?: RequestInit): Promise<Record
   return res.json();
 }
 
-const LIVE_SOURCE: Record<string, SourceKey> = { "shows.json": "shows", "restaurants.json": "restaurants" };
-
 /** A file's own date: shows.json's showtime sync, else its lastUpdated. */
 function fileDate(file: string, data: Record<string, unknown>): string | null {
   const v = file === "shows.json" ? data.lastShowtimeSync ?? data.lastUpdated : data.lastUpdated;
   return typeof v === "string" ? v : null;
 }
 
-/**
- * One park data file: live from Storage for LIVE_FILES, else (or if that
- * fails) the deploy's copy. A live file reports where it came from
- * (data-sources.ts), "deployed" when it fell back.
- */
-async function fetchParkFile(file: string): Promise<{ data: Record<string, unknown>; source?: DataSource }> {
-  const key = LIVE_SOURCE[file];
-  let detail = "";
-  if (key) {
-    try {
-      const data = await fetchJson(liveUrl(file), { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) });
-      // Every park data file is keyed by park (restaurants.json has no "version")
-      if (data && typeof data === "object" && typeof data.disneyland === "object") {
-        return { data, source: { key, kind: "live", asOf: fileDate(file, data) } };
-      }
-      detail = "the live copy looked wrong";
-    } catch (err) {
-      detail = `the live copy couldn't be reached: ${err instanceof Error ? err.message : String(err)}`;
+interface ParkFileResult {
+  file: ParkFile;
+  /** null when neither the live file nor the deploy's copy could be read */
+  data: Record<string, unknown> | null;
+  source: DataSource;
+}
+
+/** One park data file and where it came from: live from Storage, or if that fails the deploy's copy. */
+async function fetchParkFile(file: ParkFile): Promise<ParkFileResult> {
+  const key = FILE_SOURCE[file];
+  let detail = "the live copy looked wrong";
+  try {
+    const data = await fetchJson(liveUrl(file), { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS) });
+    // Every park data file is keyed by park (restaurants.json has no "version")
+    if (data && typeof data === "object" && typeof data.disneyland === "object") {
+      return { file, data, source: { key, kind: "live", asOf: fileDate(file, data) } };
     }
+  } catch (err) {
+    detail = `the live copy couldn't be reached: ${err instanceof Error ? err.message : String(err)}`;
   }
   try {
     const data = await fetchJson(`${BASE_URL}/${file}`);
-    return { data, source: key ? { key, kind: "deployed", asOf: fileDate(file, data), detail } : undefined };
+    return { file, data, source: { key, kind: "deployed", asOf: fileDate(file, data), detail } };
   } catch (err) {
-    if (key) reportSource({ key, kind: "failed", asOf: null, detail: `${detail}; no deployed copy either` });
-    throw err;
+    console.error(`[park-data] ${file}: no deployed copy either:`, err);
+    return { file, data: null, source: { key, kind: "failed", asOf: null, detail: `${file}: ${detail}; no deployed copy either` } };
   }
+}
+
+/** One report for each name: rides, shops and places share one, which says the worst of the three. */
+function reportFiles(results: ParkFileResult[]): DataSource[] {
+  const rank = (s: DataSource) => ["failed", "deployed"].indexOf(s.kind) + 1 || 3;
+  const worst = new Map<SourceKey, DataSource>();
+  for (const { source } of results) {
+    const known = worst.get(source.key);
+    if (!known || rank(source) < rank(known)) worst.set(source.key, source);
+  }
+  const sources = [...worst.values()];
+  sources.forEach(reportSource);
+  return sources;
 }
 
 // ==================== SHOWTIME GUIDE ====================
@@ -409,28 +435,12 @@ async function loadParkData(): Promise<ParkDataItem[]> {
     // Cache read failed
   }
 
-  // Fetch all files in parallel
-  const sources: DataSource[] = [];
-  const results = await Promise.allSettled(
-    FILES.map(async (file) => {
-      const { data, source } = await fetchParkFile(file);
-      if (source) sources.push(source);
-      if (file === "rides.json") sources.push({ key: "parkData", kind: "bundled", asOf: fileDate(file, data) });
-      if (file === "shows.json" && typeof data.lastShowtimeSync === "string") showtimesSyncedAt = data.lastShowtimeSync;
-      return flattenParkData(data as Record<string, Record<string, RawParkEntity>>, fileToType(file));
-    })
-  );
-  sources.forEach(reportSource);
-  if (results.some((r) => r.status === "rejected") && !sources.some((s) => s.key === "parkData")) {
-    reportSource({ key: "parkData", kind: "failed", asOf: null, detail: "rides.json didn't load" });
-  }
-
-  const items: ParkDataItem[] = [];
-  for (const result of results) {
-    if (result.status === "fulfilled") {
-      items.push(...result.value);
-    }
-  }
+  const results = await Promise.all(FILES.map(fetchParkFile));
+  const sources = reportFiles(results);
+  const showSync = results.find((r) => r.file === "shows.json")?.data?.lastShowtimeSync;
+  if (typeof showSync === "string") showtimesSyncedAt = showSync;
+  const items = results.flatMap(({ file, data }) =>
+    data ? flattenParkData(data as Record<string, Record<string, RawParkEntity>>, fileToType(file)) : []);
 
   // Sort alphabetically
   items.sort((a, b) => a.name.localeCompare(b.name));
@@ -438,7 +448,7 @@ async function loadParkData(): Promise<ParkDataItem[]> {
   // Only cache a complete, live result: an empty one (a failed fetch) or one
   // where a live file fell back to the deployed copy is used now but not
   // saved, so the next load tries the live files again
-  const fellBack = results.some((r) => r.status === "rejected") || sources.some((s) => s.kind !== "live" && s.kind !== "bundled");
+  const fellBack = sources.some((s) => s.kind !== "live");
   if (items.length > 0 && !fellBack) {
     try {
       const entry: CacheEntry = { data: items, timestamp: Date.now(), showtimesSyncedAt, sources };

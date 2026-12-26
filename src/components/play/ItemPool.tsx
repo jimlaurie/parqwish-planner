@@ -4,12 +4,15 @@ import { useMemo, useState } from "react";
 import { useAppStore } from "@/lib/store";
 import type { PoolItem } from "@/hooks/use-play-pool";
 import PoolItemCard from "./PoolItemCard";
+import type { ItemNotice } from "@/hooks/use-item-availability";
 
 const ACCENT = "var(--color-accent-preview)";
 
 interface ItemPoolProps {
   poolItems: PoolItem[];
   loading: boolean;
+  /** What an item's dates mean for the day */
+  getNotice?: (item: PoolItem) => ItemNotice | null;
   onScheduleReservation: (item: PoolItem) => void;
   onQuickSchedule?: (item: PoolItem) => void;
 }
@@ -32,7 +35,7 @@ const GROUPS: GroupConfig[] = [
   { key: "wish", label: "Other wishes", icon: "\u2B50" },
 ];
 
-export default function ItemPool({ poolItems, loading, onScheduleReservation, onQuickSchedule }: ItemPoolProps) {
+export default function ItemPool({ poolItems, loading, getNotice, onScheduleReservation, onQuickSchedule }: ItemPoolProps) {
   const { playItemPoolFilter, setPlayItemPoolFilter } = useAppStore();
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
 
@@ -136,6 +139,7 @@ export default function ItemPool({ poolItems, loading, onScheduleReservation, on
                     <PoolItemCard
                       key={item.id}
                       item={item}
+                      notice={getNotice?.(item)}
                       onScheduleReservation={
                         item.reservationTime ? onScheduleReservation : undefined
                       }

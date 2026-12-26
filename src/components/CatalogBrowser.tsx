@@ -17,7 +17,11 @@ import type { ParkDataItem } from "@/lib/park-data";
 import ScheduleTipModal from "@/components/ScheduleTipModal";
 import CatalogNewPlace from "@/components/CatalogNewPlace";
 import type { PickedPoint } from "@/components/play/PlacePickerMap";
-import CatalogStatusFilter, { useCatalogStatusFilter } from "@/components/CatalogStatusFilter";
+import CatalogStatusFilter, { notAvailableHint, useCatalogStatusFilter } from "@/components/CatalogStatusFilter";
+import { useItemListing } from "@/hooks/use-item-availability";
+import { datesInWords, type ItemListing } from "@/lib/item-availability";
+import { parkToday } from "@/lib/dates";
+import { tripDays } from "@/lib/trip-days";
 import { waitColor } from "@/components/publish/waitTimeColors";
 import DataSourceNote from "@/components/DataSourceNote";
 
@@ -228,15 +232,21 @@ function formatTime(t: string): string {
   return `${hour}:${String(m).padStart(2, "0")} ${period}`;
 }
 
-function ItemDetail({ item, paidQueue }: {
+function ItemDetail({ item, listing, paidQueue }: {
   item: ParkDataItem;
+  listing: ItemListing;
   /** What the resort's paid line is called ("Lightning Lane", "Fast Lane") */
   paidQueue: string;
 }) {
   const rows: React.ReactNode[] = [];
 
-  if (item.status) {
-    rows.push(<DetailRow key="status" label="Status" value={<StatusBadge status={item.status} />} />);
+  // Not on the days being planned: the row's label says why
+  if (item.status && !listing.dimmed) {
+    rows.push(<DetailRow key="status" label="Status" value={<StatusBadge status={listing.status} />} />);
+  }
+  const dates = datesInWords(item, parkToday());
+  if (dates.length > 0) {
+    rows.push(<DetailRow key="dates" label="Dates" value={<>{dates.map((d) => <span key={d} className="block">{d}</span>)}</>} />);
   }
 
   if (item.type === "ride") {
@@ -395,8 +405,10 @@ function ItemDetail({ item, paidQueue }: {
 
 // ==================== LIST ROW ====================
 
-function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wantedBy, selected, pending, onSelect, onAdd, onRemove }: {
+function CatalogRow({ item, listing, insight, paidQueue, browseOnly, alreadyAdded, wantedBy, selected, pending, onSelect, onAdd, onRemove }: {
   item: ParkDataItem;
+  /** How it's listed for the trip's days */
+  listing: ItemListing;
   insight?: RideInsight;
   paidQueue: string;
   /** Another resort, browsed before trips can include it: no + Pick */
@@ -434,27 +446,32 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
         }}
       >
         {/* Icon */}
-        <span className="text-sm flex-shrink-0">{tab?.icon}</span>
+        <span className="text-sm flex-shrink-0" style={{ opacity: listing.dimmed ? 0.5 : 1 }}>{tab?.icon}</span>
 
         {/* Name + land */}
         <div className="flex-1 min-w-0">
           <p
             className="text-sm truncate font-medium"
-            style={{ color: alreadyAdded ? ACCENT : "var(--color-text-primary)" }}
+            style={{ color: alreadyAdded ? ACCENT : listing.dimmed ? "var(--color-text-dim)" : "var(--color-text-primary)" }}
           >
             {item.name}
           </p>
           <p className="text-[10px] truncate" style={{ color: "var(--color-text-dim)" }}>
             {item.land}
-            {item.status && item.status !== "operating" && (
+            {!listing.dimmed && listing.status !== "operating" && (
               <span
                 className="ml-1.5 font-semibold capitalize"
                 style={{ color: "var(--color-error)" }}
               >
-                · {item.status}
+                · {listing.status}
               </span>
             )}
           </p>
+          {listing.label && (
+            <p className="text-[10px] mt-0.5 font-medium" style={{ color: listing.warn ? "var(--color-error)" : "var(--color-text-secondary)" }}>
+              {listing.label}
+            </p>
+          )}
           <RowChips chips={item.type === "ride" ? rideChips(item, insight, paidQueue) : otherChips(item)} />
           {wantedBy && (
             <p className="text-[10px] mt-1 truncate" style={{ color: "var(--color-text-muted)" }}>
@@ -503,7 +520,7 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
               style={{
                 backgroundColor: ACCENT,
                 color: "var(--color-bg-deep)",
-                opacity: pending ? 0.6 : 1,
+                opacity: pending || listing.dimmed ? 0.6 : 1,
               }}
             >
               {pending ? "Adding…" : "+ Pick"}
@@ -519,7 +536,7 @@ function CatalogRow({ item, insight, paidQueue, browseOnly, alreadyAdded, wanted
       </div>
 
       {selected && (
-        <ItemDetail item={item} paidQueue={paidQueue} />
+        <ItemDetail item={item} listing={listing} paidQueue={paidQueue} />
       )}
     </div>
   );
@@ -701,11 +718,14 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
     });
   };
 
-  const { isShown } = useCatalogStatusFilter();
+  // The trip's days decide what's there: closed for all of them is hidden, for some is labelled
+  const days = useMemo(() => tripDays(currentTrip), [currentTrip]);
+  const listing = useItemListing(days);
+  const isShown = useCatalogStatusFilter(listing);
 
-  const filteredItems = useMemo(() => {
+  const matches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    let result = tabItems.filter(isShown);
+    let result = tabItems;
     if (selectedParks.size > 0) {
       result = result.filter((item) => selectedParks.has(item.park));
     }
@@ -717,7 +737,9 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
       );
     }
     return result;
-  }, [tabItems, searchQuery, selectedParks, isShown]);
+  }, [tabItems, searchQuery, selectedParks]);
+  const filteredItems = useMemo(() => matches.filter(isShown), [matches, isShown]);
+  const hiddenAway = filteredItems.length === 0 ? matches.filter((i) => listing(i).notAvailable).length : 0;
 
   const groupedByPark = useMemo(() => {
     const groups: Record<string, ParkDataItem[]> = {};
@@ -916,7 +938,7 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
         {/* Status — untick Closed or Seasonal for a shorter list */}
         {browsing && expanded && (
           <div className="px-3 pb-2">
-            <CatalogStatusFilter items={tabItems} accent={ACCENT} onChange={() => setSelectedId(null)} />
+            <CatalogStatusFilter items={tabItems} listing={listing} accent={ACCENT} onChange={() => setSelectedId(null)} />
           </div>
         )}
 
@@ -1030,6 +1052,7 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
             ) : Object.entries(groupedByPark).length === 0 ? (
               <p className="text-xs text-center py-4" style={{ color: "var(--color-text-dim)" }}>
                 {searchQuery.trim() ? <>No results for &ldquo;{searchQuery}&rdquo;</> : "Nothing to show with these filters"}
+                {hiddenAway > 0 && <span className="block mt-1">{notAvailableHint(hiddenAway)}</span>}
               </p>
             ) : (
               Object.entries(groupedByPark)
@@ -1051,6 +1074,7 @@ export default function CatalogBrowser({ variant = "inline" }: CatalogBrowserPro
                       <CatalogRow
                         key={item.id}
                         item={item}
+                        listing={listing(item)}
                         insight={insights.get(item.id)}
                         paidQueue={paidQueue}
                         browseOnly={browseOnly}

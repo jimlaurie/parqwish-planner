@@ -5,6 +5,8 @@ import { useDraggable } from "@dnd-kit/core";
 import { useAppStore } from "@/lib/store";
 import { LAND_COLORS } from "@/lib/map-data";
 import UserBadge from "@/components/UserBadge";
+import ItemNoticeLine from "@/components/ItemNoticeLine";
+import type { ItemNotice } from "@/hooks/use-item-availability";
 import type { DayItemRecord } from "@/lib/db";
 import { DAY_ITEM_TYPE_ICONS } from "@shared/types/day-item";
 import type { User } from "@/lib/db";
@@ -25,6 +27,8 @@ interface DayItemCardProps {
   userColor?: string;
   /** Typical standby wait for rides (Preview timeline), when known. */
   waitHint?: WaitHint;
+  /** What its park item's dates mean for the day ("Closed until further notice"). */
+  notice?: ItemNotice | null;
 }
 
 export default function DayItemCard({
@@ -36,6 +40,7 @@ export default function DayItemCard({
   userName,
   userColor,
   waitHint,
+  notice,
 }: DayItemCardProps) {
   const { highlightedLand, setHighlightedLand, setHoveredTimelineItemId } = useAppStore();
   const mapPinActiveRef = useRef(false);
@@ -156,6 +161,7 @@ export default function DayItemCard({
             <UserBadge color={userColor} name={userName} size="sm" />
           )}
         </div>
+        <ItemNoticeLine notice={notice} className="mt-1" />
         {waitHint && !item.completed && <WaitHintLine hint={waitHint} />}
       </div>
 

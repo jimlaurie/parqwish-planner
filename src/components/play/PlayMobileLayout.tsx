@@ -2,6 +2,7 @@
 
 import type { DayItemRecord, User } from "@/lib/db";
 import type { PoolItem } from "@/hooks/use-play-pool";
+import type { NoticeFor } from "@/hooks/use-item-availability";
 import type { TripMember } from "@shared/types/trip";
 import MiniParkMap from "./MiniParkMap";
 import MobileTabBar from "./MobileTabBar";
@@ -42,6 +43,8 @@ interface PlayMobileLayoutProps {
   onQuickSchedule: (item: PoolItem) => void;
   /** The day's resort (Preview's resort chip); the map and the timeline's weather are Disneyland Resort's */
   dayResort?: string;
+  /** What an item's dates mean for the day */
+  getNotice?: NoticeFor;
 }
 
 export default function PlayMobileLayout({
@@ -61,6 +64,7 @@ export default function PlayMobileLayout({
   onScheduleReservation,
   onQuickSchedule,
   dayResort,
+  getNotice,
 }: PlayMobileLayoutProps) {
   const isDisneylandDay = !dayResort || dayResort === DEFAULT_RESORT_ID;
   // A land tapped on the map narrows the Timeline to it, as on Pal's Home: on
@@ -98,6 +102,7 @@ export default function PlayMobileLayout({
             <ItemPool
               poolItems={poolItems}
               loading={poolLoading}
+              getNotice={getNotice}
               onScheduleReservation={onScheduleReservation}
               onQuickSchedule={onQuickSchedule}
             />
@@ -118,6 +123,7 @@ export default function PlayMobileLayout({
               myUid={myUid}
               selectedDate={selectedDate}
               dayResort={dayResort}
+              getNotice={getNotice}
             />
           </div>
         )}

@@ -5,12 +5,15 @@
 // show, restaurant, shop, or place without first adding it on the Plan page,
 // or pin a brand-new Place on the map. Selection-only — the modal decides
 // what to do with the result (add to the trip's plan, then to the timeline).
-// Every tab can hide items by status (closed, seasonal; CatalogStatusFilter).
+// Every tab can hide items by status (closed, seasonal; CatalogStatusFilter),
+// and leaves out what isn't there that day (its dates, lib/item-availability.ts).
 
 import { useMemo, useState } from "react";
 import { useParkData } from "@/hooks/use-park-data";
 import { DEFAULT_RESORT_ID, getResort } from "@shared/constants/resorts";
-import CatalogStatusFilter, { useCatalogStatusFilter } from "@/components/CatalogStatusFilter";
+import CatalogStatusFilter, { notAvailableHint, useCatalogStatusFilter } from "@/components/CatalogStatusFilter";
+import { useItemListing } from "@/hooks/use-item-availability";
+import type { ItemListing } from "@/lib/item-availability";
 import type { ParkDataItem } from "@/lib/park-data";
 import type { PickedPoint } from "./PlacePickerMap";
 import NewPlaceForm from "./NewPlaceForm";
@@ -38,11 +41,13 @@ interface CatalogPickerProps {
   /** Park-data ids already on the trip's plan, shown as "In plan". */
   plannedParkDataIds: Set<string>;
   onSelectionChange: (selection: CatalogSelection | null) => void;
+  /** The day being added to */
+  date?: string | null;
   /** The day's resort, whose catalog it offers (Disneyland Resort unless the day is elsewhere). */
   resortId?: string;
 }
 
-export default function CatalogPicker({ plannedParkDataIds, onSelectionChange, resortId = DEFAULT_RESORT_ID }: CatalogPickerProps) {
+export default function CatalogPicker({ plannedParkDataIds, onSelectionChange, date, resortId = DEFAULT_RESORT_ID }: CatalogPickerProps) {
   const { items, loading, error } = useParkData(resortId);
   // Pinning a place uses Disneyland's map, so it's offered on Disneyland days only
   const canPin = resortId === DEFAULT_RESORT_ID;
@@ -52,16 +57,19 @@ export default function CatalogPicker({ plannedParkDataIds, onSelectionChange, r
   const [pinning, setPinning] = useState(false);
   const [placeName, setPlaceName] = useState("");
   const [point, setPoint] = useState<PickedPoint | null>(null);
-  const { isShown } = useCatalogStatusFilter();
+  const days = useMemo(() => (date ? [date] : null), [date]);
+  const listing = useItemListing(days);
+  const isShown = useCatalogStatusFilter(listing);
 
   const tabItems = useMemo(() => items.filter((i) => i.type === tab), [items, tab]);
-  const results = useMemo(() => {
+  const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     return tabItems
-      .filter(isShown)
       .filter((i) => !q || i.name.toLowerCase().includes(q) || i.land.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [tabItems, query, isShown]);
+  }, [tabItems, query]);
+  const results = useMemo(() => matches.filter(isShown), [matches, isShown]);
+  const hiddenAway = results.length === 0 ? matches.filter((i) => listing(i).notAvailable).length : 0;
 
   const resetSelection = () => {
     setSelectedId(null);
@@ -132,7 +140,7 @@ export default function CatalogPicker({ plannedParkDataIds, onSelectionChange, r
         )}
         {!pinning && (
           <div className="mb-1">
-            <CatalogStatusFilter items={tabItems} accent={ACCENT} onChange={resetSelection} />
+            <CatalogStatusFilter items={tabItems} listing={listing} accent={ACCENT} onChange={resetSelection} />
           </div>
         )}
       </div>
@@ -148,12 +156,15 @@ export default function CatalogPicker({ plannedParkDataIds, onSelectionChange, r
             </p>
           )}
           {!loading && !error && results.length === 0 && (
-            <p className="text-xs py-6 text-center" style={{ color: "var(--color-text-dim)" }}>No matches</p>
+            <p className="text-xs py-6 text-center" style={{ color: "var(--color-text-dim)" }}>
+              No matches{hiddenAway > 0 && <span className="block mt-1">{notAvailableHint(hiddenAway)}</span>}
+            </p>
           )}
           {results.slice(0, MAX_RESULTS).map((item) => (
             <CatalogRow
               key={item.id}
               item={item}
+              listing={listing(item)}
               selected={selectedId === item.id}
               planned={plannedParkDataIds.has(item.id)}
               onPick={() => pickItem(item)}
@@ -170,7 +181,7 @@ export default function CatalogPicker({ plannedParkDataIds, onSelectionChange, r
   );
 }
 
-function CatalogRow({ item, selected, planned, onPick }: { item: ParkDataItem; selected: boolean; planned: boolean; onPick: () => void }) {
+function CatalogRow({ item, listing, selected, planned, onPick }: { item: ParkDataItem; listing: ItemListing; selected: boolean; planned: boolean; onPick: () => void }) {
   return (
     <button
       onClick={onPick}
@@ -182,13 +193,16 @@ function CatalogRow({ item, selected, planned, onPick }: { item: ParkDataItem; s
       }}
     >
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium truncate" style={{ color: selected ? ACCENT : "var(--color-text-secondary)" }}>
+        <p className="text-xs font-medium truncate" style={{ color: selected ? ACCENT : listing.dimmed ? "var(--color-text-dim)" : "var(--color-text-secondary)" }}>
           {item.name}
         </p>
         <p className="text-[10px] truncate" style={{ color: "var(--color-text-dim)" }}>
           {item.land} · {item.park}
-          {item.status && item.status !== "operating" && <span style={{ color: "var(--color-error)" }}> · {item.status}</span>}
+          {!listing.dimmed && listing.status !== "operating" && <span style={{ color: "var(--color-error)" }}> · {listing.status}</span>}
         </p>
+        {listing.label && (
+          <p className="text-[10px] font-medium" style={{ color: listing.warn ? "var(--color-error)" : "var(--color-text-secondary)" }}>{listing.label}</p>
+        )}
       </div>
       {planned && !selected && (
         <span className="text-[9px] px-1.5 py-0.5 rounded-full shrink-0" style={{ color: "var(--color-text-dim)", border: "1px solid var(--color-border-subtle)" }}>

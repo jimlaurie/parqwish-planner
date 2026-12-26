@@ -126,7 +126,7 @@ describe('no answer without usable dates', () => {
 
 describe('wording', () => {
   test('says what is happening, with the year only when it is not this one', () => {
-    expect(label([entry('refurbishment', '2026-12-20', '2026-12-30')], TODAY)).toBe('Closed for refurbishment Dec 20–Dec 30');
+    expect(label([entry('refurbishment', '2026-12-20', '2026-12-30')], TODAY)).toBe('Closed for refurbishment Dec 20–30');
     expect(label([entry('refurbishment', '2026-12-20', '2027-03-14')], TODAY)).toBe('Closed for refurbishment Dec 20–Mar 14, 2027');
     expect(label([entry('refurbishment', '2026-12-26', '2026-12-26')], TODAY)).toBe('Closed for refurbishment Dec 26');
     expect(label([entry('refurbishment', null, '2027-01-10')], TODAY)).toBe('Closed for refurbishment until Jan 10, 2027');

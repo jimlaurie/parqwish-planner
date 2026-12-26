@@ -2,6 +2,7 @@
 
 import type { DayItemRecord, User } from "@/lib/db";
 import type { PoolItem } from "@/hooks/use-play-pool";
+import type { NoticeFor } from "@/hooks/use-item-availability";
 import type { TripMember } from "@shared/types/trip";
 import ItemPool from "./ItemPool";
 import Timeline from "./Timeline";
@@ -30,6 +31,8 @@ interface PlayDesktopLayoutProps {
   onQuickSchedule: (item: PoolItem) => void;
   /** The day's resort (Preview's resort chip); the map and the timeline's weather are Disneyland Resort's */
   dayResort?: string;
+  /** What an item's dates mean for the day */
+  getNotice?: NoticeFor;
 }
 
 export default function PlayDesktopLayout({
@@ -47,6 +50,7 @@ export default function PlayDesktopLayout({
   onScheduleReservation,
   onQuickSchedule,
   dayResort,
+  getNotice,
 }: PlayDesktopLayoutProps) {
   const isDisneylandDay = !dayResort || dayResort === DEFAULT_RESORT_ID;
   return (
@@ -74,6 +78,7 @@ export default function PlayDesktopLayout({
               <ItemPool
                 poolItems={poolItems}
                 loading={poolLoading}
+                getNotice={getNotice}
                 onScheduleReservation={onScheduleReservation}
                 onQuickSchedule={onQuickSchedule}
               />
@@ -103,6 +108,7 @@ export default function PlayDesktopLayout({
             myUid={myUid}
             selectedDate={selectedDate}
             dayResort={dayResort}
+            getNotice={getNotice}
           />
         </div>
 

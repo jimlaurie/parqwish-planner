@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import type { PoolItem, PoolSourceType } from "@/hooks/use-play-pool";
 import { POOL_TYPE_TO_DAY_ITEM_TYPE } from "@/hooks/use-play-pool";
 import type { AddDayItemParams } from "@/hooks/use-day-items";
+import type { NoticeFor } from "@/hooks/use-item-availability";
+import ItemNoticeLine from "@/components/ItemNoticeLine";
 import CatalogPicker, { type CatalogSelection } from "./CatalogPicker";
 
 const ACCENT = "var(--color-accent-preview)";
@@ -24,6 +26,10 @@ interface AddDayItemModalProps {
   onAddFromCatalog?: (selection: CatalogSelection, scheduledTime?: string) => Promise<void>;
   /** Park-data ids already on the plan, marked "In plan" in the catalog list. */
   plannedParkDataIds?: Set<string>;
+  /** The day being added to: the Park catalog leaves out what isn't there that day */
+  date?: string | null;
+  /** What to say on an item of the plan for that day ("Closed until further notice") */
+  getNotice?: NoticeFor;
   /** The day's resort: the Park catalog offers its items. */
   resortId?: string;
 }
@@ -78,6 +84,8 @@ export default function AddDayItemModal({
   onClose,
   onAddFromCatalog,
   plannedParkDataIds,
+  date,
+  getNotice,
   resortId,
 }: AddDayItemModalProps) {
   const [activeTab, setActiveTab] = useState<TabId>("wish");
@@ -330,6 +338,7 @@ export default function AddDayItemModal({
 
         {showCatalog ? (
           <CatalogPicker
+            date={date}
             resortId={resortId}
             plannedParkDataIds={plannedParkDataIds ?? new Set()}
             onSelectionChange={setCatalogSelection}
@@ -439,6 +448,7 @@ export default function AddDayItemModal({
                           {poolItem.subtitle}
                         </p>
                       )}
+                      <ItemNoticeLine notice={getNotice?.(poolItem)} />
                     </div>
                     {isSelected && (
                       <span className="text-sm shrink-0" style={{ color: ACCENT }}>✓</span>

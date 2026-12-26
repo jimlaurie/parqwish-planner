@@ -16,7 +16,7 @@ test("Play lists where each kind of data came from, all live", async ({ page }) 
   await fakeParkData(page);
   await seedTrip(page);
   await page.goto("/play");
-  await expect(source(page, "parkData")).toContainText("Included with this version");
+  await expect(source(page, "parkData")).toContainText("Rides, shops and places Live");
   await expect(source(page, "shows")).toContainText("Showtimes Live, updated Oct 15, 6:00 AM");
   await expect(source(page, "restaurants")).toContainText("Live, updated Oct 15");
   await expect(source(page, "waitTimeStats")).toContainText("Typical waits Live, updated Oct 15, 4:00 AM");

@@ -59,7 +59,7 @@ const STATUSES: ItemDateStatus[] = ["seasonal", "refurbishment", "retired", "ope
 interface Span { begin: number | null; end: number | null }
 
 /** Whole days since 1970 for "YYYY-MM-DD" (`addYears` later), or null if it isn't a real date. */
-function dayNumber(iso: unknown, addYears = 0): number | null {
+export function dayNumber(iso: unknown, addYears = 0): number | null {
   const match = typeof iso === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null;
   if (!match) return null;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -84,7 +84,7 @@ function isSameRun(a: Span, b: Span): boolean {
 }
 
 /** The entries that can be used; anything malformed is left out. */
-function usableEntries(dates: unknown): ItemDateEntry[] {
+export function usableEntries(dates: unknown): ItemDateEntry[] {
   if (!Array.isArray(dates)) return [];
   const isDay = (value: unknown) => value === null || value === undefined || dayNumber(value) !== null;
   return dates.filter((e) => !!e && STATUSES.includes(e.status) && isDay(e.begin) && isDay(e.end));
@@ -166,16 +166,24 @@ export function availabilityOn(dates: ItemDateEntry[] | null | undefined, date: 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "Feb 2", or "Feb 2, 2028" in another year than today's. */
-function dayText(iso: string, today: string): string {
+export function dayText(iso: string, today: string): string {
   const [year, month, day] = iso.split("-");
   return `${MONTHS[Number(month) - 1]} ${Number(day)}${year === today.slice(0, 4) ? "" : `, ${year}`}`;
+}
+
+/** "Feb 2", "Feb 2–5" or "Feb 26–Mar 3", with the year said once when it isn't today's. */
+export function dayRange(first: string, last: string, today: string): string {
+  if (first === last) return dayText(first, today);
+  const sameYear = first.slice(0, 4) === last.slice(0, 4);
+  const begin = dayText(first, sameYear ? first : today);
+  const end = dayText(last, today);
+  return `${begin}–${first.slice(0, 7) === last.slice(0, 7) ? end.slice(4) : end}`;
 }
 
 function refurbishmentText({ begin, end }: ItemDateEntry, today: string): string {
   if (!end) return "Closed until further notice";
   if (!begin) return `Closed for refurbishment until ${dayText(end, today)}`;
-  if (begin === end) return `Closed for refurbishment ${dayText(begin, today)}`;
-  return `Closed for refurbishment ${dayText(begin, today)}–${dayText(end, today)}`;
+  return `Closed for refurbishment ${dayRange(begin, end, today)}`;
 }
 
 /** What to say about an item on the day `availability` was worked out for; "" when there's nothing to say. */

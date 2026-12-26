@@ -1,8 +1,7 @@
 // ==================== DATA SOURCES ====================
 // Where each kind of data on screen came from: read live from Storage,
-// included with this version by design ("bundled": rides, shops, places,
-// typical weather), the deployed copy standing in for a live file that
-// couldn't be read ("deployed", a fallback), a copy saved on this device
+// included with this version by design ("bundled": typical weather), the
+// deployed copy standing in for a live file that couldn't be read ("deployed", a fallback), a copy saved on this device
 // ("cached"), or nothing ("failed"). Loaders report here (park-data.ts,
 // weather-data.ts); the Play page lists them all, and pages that depend on
 // one can say when it isn't live, so a fallback never passes for fresh data
@@ -28,7 +27,7 @@ export interface DataSource {
 
 /** What each source is called on screen, in the order the Play page lists them. */
 export const SOURCE_LABELS: Record<SourceKey, string> = {
-  parkData: "Rides, shows, dining, shops and places",
+  parkData: "Rides, shops and places",
   shows: "Showtimes",
   restaurants: "Dining links (View, Menu, Reserve)",
   showtimeHistory: "Showtimes by weekday (for later days)",

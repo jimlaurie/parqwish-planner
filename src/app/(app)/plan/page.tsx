@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
 import { useAppStore } from "@/lib/store";
@@ -23,6 +23,9 @@ import UserPanel from "@/components/UserPanel";
 import { auth } from "@/lib/auth";
 import { resolveOwnerBadge } from "@/lib/owner-badge";
 import { showUndoToast } from "@/lib/undo-toast";
+import { useItemNotice } from "@/hooks/use-item-availability";
+import { tripDays } from "@/lib/trip-days";
+import { tripResortIds } from "@/lib/trip-resorts";
 
 const ACCENT = "var(--color-accent-plan)";
 
@@ -50,6 +53,9 @@ export default function PlanPage() {
   const showUserBadges = users.length > 1 || Object.keys(currentTrip?.members ?? {}).length > 1;
   const weather = useTripWeather(datesBetween(currentTrip?.startDate ?? "", currentTrip?.endDate ?? ""));
   const myUid = auth.currentUser?.uid;
+  // What each wish's park item's dates mean for the trip: it stays, with a warning if it's closed for some of it
+  const days = useMemo(() => tripDays(currentTrip), [currentTrip]);
+  const getNotice = useItemNotice(days, tripResortIds(currentTrip));
   // Room for two equal columns (use-two-columns.ts): the trip's plan on the
   // left and the park catalog pinned open on the right. Otherwise the
   // catalog is a collapsible block above the list.
@@ -331,6 +337,7 @@ export default function PlanPage() {
                         onToggleCompleted={toggleCompleted}
                         onEdit={setEditingWishId}
                         userBadges={badges}
+                        notice={getNotice(wish)}
                       />
                     );
                   })}
@@ -358,6 +365,7 @@ export default function PlanPage() {
       {/* Add Wish Modal */}
       <WishFormModal
         visible={showAddWishModal}
+        plannedDays={days}
         onClose={() => setShowAddWishModal(false)}
         onSave={async (data) => {
           await addWish(data);

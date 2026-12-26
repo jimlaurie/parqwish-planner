@@ -7,6 +7,7 @@ import type { TripMember } from "@shared/types/trip";
 import { resolveOwnerBadge } from "@/lib/owner-badge";
 import DayItemCard from "./DayItemCard";
 import type { WaitHint } from "@/lib/typical-waits";
+import type { ItemNotice } from "@/hooks/use-item-availability";
 import { useShowtimeDragHints, SlotShowtimeLabel, slotMarkStyle } from "./ShowtimeMarks";
 import HourWeather from "@/components/weather/HourWeather";
 import type { HourWeather as Hour } from "@shared/weather";
@@ -30,6 +31,8 @@ interface TimelineSlotProps {
   myUid?: string;
   /** Typical-wait hint for a card, if its ride has wait history. */
   getWaitHint?: (item: DayItemRecord) => WaitHint | null;
+  /** What an item's dates mean for the day */
+  getNotice?: (item: DayItemRecord) => ItemNotice | null;
   /** The hour's weather, on :00 slots (forecast, or typical temperature only) */
   weather?: { hour: Hour; typical: boolean };
 }
@@ -48,6 +51,7 @@ export default function TimelineSlot({
   myUid,
   isNow,
   getWaitHint,
+  getNotice,
   weather,
 }: TimelineSlotProps) {
   const { isOver, setNodeRef } = useDroppable({ id: `slot__${time}` });
@@ -125,6 +129,7 @@ export default function TimelineSlot({
                   userName={owner?.name}
                   userColor={owner?.color}
                   waitHint={getWaitHint?.(item) ?? undefined}
+                  notice={getNotice?.(item)}
                 />
               );
             })}

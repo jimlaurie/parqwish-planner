@@ -6,6 +6,8 @@ import type { WishWithStatus } from "@/hooks/use-trip-wishes";
 import { TICKET_COLORS, getTagIcon, ticketTitle } from "@/lib/constants";
 import UserBadge from "@/components/UserBadge";
 import DoneByOthers from "@/components/DoneByOthers";
+import ItemNoticeLine from "@/components/ItemNoticeLine";
+import type { ItemNotice } from "@/hooks/use-item-availability";
 
 interface WishCardProps {
   wish: WishWithStatus;
@@ -16,6 +18,8 @@ interface WishCardProps {
   userColor?: string;
   /** Several owner badges (a wish can be shared by several people); takes precedence over userName/userColor. */
   userBadges?: { name: string; color: string }[];
+  /** What its park item's dates mean for the trip */
+  notice?: ItemNotice | null;
   headerExtra?: ReactNode;
   cardStyle?: React.CSSProperties;
   selectMode?: boolean;
@@ -31,6 +35,7 @@ export default function WishCard({
   userName,
   userColor,
   userBadges,
+  notice,
   headerExtra,
   cardStyle,
   selectMode = false,
@@ -133,6 +138,8 @@ export default function WishCard({
               </div>
             </div>
           </div>
+
+          <ItemNoticeLine notice={notice} className="mt-1" />
 
           {/* Notes preview */}
           {wish.notes && (

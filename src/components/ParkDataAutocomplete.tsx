@@ -3,6 +3,8 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useParkData } from "@/hooks/use-park-data";
+import { useItemListing } from "@/hooks/use-item-availability";
+import type { ItemListing, PlannedDays } from "@/lib/item-availability";
 import { PARK_DATA_TYPE_TO_TAG, type ParkDataItem } from "@/lib/park-data";
 
 const TYPE_ICONS: Record<ParkDataItem["type"], string> = {
@@ -22,6 +24,8 @@ const TYPE_LABELS: Record<ParkDataItem["type"], string> = {
 };
 
 const PAGE_SIZE = 30;
+/** How many matches that aren't there are named under the list */
+const MAX_AWAY = 3;
 
 interface ParkDataAutocompleteProps {
   value: string;
@@ -31,6 +35,12 @@ interface ParkDataAutocompleteProps {
   autoFocus?: boolean;
   /** Only these kinds (e.g. shops for a collection Want's "Look for it in"); all when unset. */
   types?: ParkDataItem["type"][];
+  /**
+   * The days being planned (null: no dates yet), when picking something to do
+   * on them: leaves out what isn't there and labels what's there on some.
+   * Unset lists everything, for linking a photo, a gift or an old wish.
+   */
+  plannedDays?: PlannedDays;
 }
 
 export default function ParkDataAutocomplete({
@@ -40,6 +50,7 @@ export default function ParkDataAutocomplete({
   placeholder = "Search rides, shows, dining, places...",
   autoFocus,
   types,
+  plannedDays,
 }: ParkDataAutocompleteProps) {
   const { items, loading } = useParkData();
   const [showDropdown, setShowDropdown] = useState(false);
@@ -58,8 +69,9 @@ export default function ParkDataAutocomplete({
     character: "place", placard: "place", "guest services": "place", "meeting point": "place", "scenic area": "place",
   };
 
+  const listing = useItemListing(plannedDays ?? null);
   // Filter: search on name, type, park, and land (returns ALL matches)
-  const allMatches = useMemo(() => {
+  const found = useMemo(() => {
     if (value.trim().length < 1 || items.length === 0) return [];
     const q = value.toLowerCase().trim();
 
@@ -88,6 +100,10 @@ export default function ParkDataAutocomplete({
 
     return filtered;
   }, [value, items, types]);
+
+  // What isn't there on the days being planned is named below the list, not offered
+  const allMatches = useMemo(() => (plannedDays ? found.filter((i) => !listing(i).notAvailable) : found), [found, listing, plannedDays]);
+  const away = useMemo(() => (plannedDays ? found.filter((i) => listing(i).notAvailable) : []), [found, listing, plannedDays]);
 
   // Paginated view of matches
   const suggestions = useMemo(
@@ -153,7 +169,7 @@ export default function ParkDataAutocomplete({
     onSelect?.(item);
   };
 
-  const showSuggestions = showDropdown && suggestions.length > 0;
+  const showSuggestions = showDropdown && (suggestions.length > 0 || away.length > 0);
 
   return (
     <div className="relative">
@@ -170,7 +186,7 @@ export default function ParkDataAutocomplete({
           }}
           onFocus={() => {
             updatePosition();
-            if (suggestions.length > 0) setShowDropdown(true);
+            if (suggestions.length > 0 || away.length > 0) setShowDropdown(true);
           }}
           placeholder={placeholder}
           className="w-full rounded-lg pl-9 pr-3 py-2.5 text-sm outline-none
@@ -258,11 +274,21 @@ export default function ParkDataAutocomplete({
                       >
                         {item.park} &middot; {item.land}
                       </p>
+                      {plannedDays !== undefined && <ListingLabel listing={listing(item)} />}
                     </div>
                   </button>
                 ))}
               </div>
             ))}
+            {away.length > 0 && (
+              <div className="px-3 py-2 border-t border-white/10" data-testid="not-available-matches">
+                <p className="text-[10px] font-semibold" style={{ color: "var(--color-text-dim)" }}>Not available on your trip</p>
+                {away.slice(0, MAX_AWAY).map((item) => (
+                  <p key={item.id} className="text-[10px]" style={{ color: "var(--color-text-dim)" }}>{item.name}: {listing(item).label}</p>
+                ))}
+                {away.length > MAX_AWAY && <p className="text-[10px]" style={{ color: "var(--color-text-dim)" }}>and {away.length - MAX_AWAY} more</p>}
+              </div>
+            )}
             {/* More button + count */}
             <div
               className="sticky bottom-0 border-t border-white/10 px-3 py-1.5 flex items-center justify-between"
@@ -288,6 +314,13 @@ export default function ParkDataAutocomplete({
           document.body
         )}
     </div>
+  );
+}
+
+function ListingLabel({ listing }: { listing: ItemListing }) {
+  if (!listing.label) return null;
+  return (
+    <p className="text-[10px]" style={{ color: listing.warn ? "var(--color-error)" : "var(--color-text-secondary)" }}>{listing.label}</p>
   );
 }
 

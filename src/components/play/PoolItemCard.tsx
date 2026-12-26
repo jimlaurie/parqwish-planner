@@ -2,17 +2,22 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import type { PoolItem } from "@/hooks/use-play-pool";
+import ItemNoticeLine from "@/components/ItemNoticeLine";
+import type { ItemNotice } from "@/hooks/use-item-availability";
 
 const ACCENT = "var(--color-accent-preview)";
 
 interface PoolItemCardProps {
   item: PoolItem;
+  /** What its park item's dates mean for the day */
+  notice?: ItemNotice | null;
   onScheduleReservation?: (item: PoolItem) => void;
   onQuickSchedule?: (item: PoolItem) => void;
 }
 
 export default function PoolItemCard({
   item,
+  notice,
   onScheduleReservation,
   onQuickSchedule,
 }: PoolItemCardProps) {
@@ -66,6 +71,7 @@ export default function PoolItemCard({
             {item.subtitle}
           </p>
         )}
+        <ItemNoticeLine notice={notice} />
       </div>
 
       {/* Reservation quick-schedule */}

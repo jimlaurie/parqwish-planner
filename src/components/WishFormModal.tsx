@@ -15,6 +15,7 @@ import RemoveControls from "@/components/RemoveControls";
 import { useParkData } from "@/hooks/use-park-data";
 import { PACKING_TABS } from "@/lib/constants";
 import type { ParkDataItem } from "@/lib/park-data";
+import type { PlannedDays } from "@/lib/item-availability";
 
 export interface WishFormData {
   title: string;
@@ -38,6 +39,8 @@ interface WishFormModalProps {
   visible: boolean;
   wishId?: string;
   getWishById?: (id: string) => Promise<Wish | undefined>;
+  /** The trip's days, when adding to a trip: the park search leaves out what isn't there on any of them */
+  plannedDays?: PlannedDays;
   onClose: () => void;
   onSave: (data: WishFormData) => Promise<void>;
   onUnselectFromTrip?: () => Promise<void>;
@@ -60,6 +63,7 @@ export default function WishFormModal({
   visible,
   wishId,
   getWishById,
+  plannedDays,
   onClose,
   onSave,
   onUnselectFromTrip,
@@ -321,6 +325,7 @@ export default function WishFormModal({
                     onChange={setParkDataSearch}
                     onSelect={handleParkDataSelect}
                     placeholder="Search rides, shows, dining, shops..."
+                    plannedDays={isEditMode ? undefined : plannedDays}
                   />
                 )}
               </div>

@@ -11,6 +11,7 @@ import DayItemCard from "./DayItemCard";
 import { ShowtimeDragNote } from "./ShowtimeMarks";
 import { useTypicalWaits } from "@/hooks/use-typical-waits";
 import { buildWaitHint, findRide, type WaitHint } from "@/lib/typical-waits";
+import type { ItemNotice } from "@/hooks/use-item-availability";
 import { parkClock } from "@/lib/dates";
 import { useTripWeather } from "@/hooks/use-trip-weather";
 import { DEFAULT_RESORT_ID } from "@shared/constants/resorts";
@@ -53,6 +54,7 @@ function AnytimeSection({
   members,
   myUid,
   getWaitHint,
+  getNotice,
 }: {
   items: DayItemRecord[];
   onToggleCompleted: (id: string) => void;
@@ -63,6 +65,7 @@ function AnytimeSection({
   members?: Record<string, TripMember>;
   myUid?: string;
   getWaitHint?: (item: DayItemRecord) => WaitHint | null;
+  getNotice?: (item: DayItemRecord) => ItemNotice | null;
 }) {
   const showBadges = (userMap && userMap.size > 1) || (members && Object.keys(members).length > 1);
   const { highlightedLand } = useAppStore();
@@ -126,6 +129,7 @@ function AnytimeSection({
                 userName={owner?.name}
                 userColor={owner?.color}
                 waitHint={getWaitHint?.(item) ?? undefined}
+                notice={getNotice?.(item)}
               />
             );
           })}
@@ -156,6 +160,8 @@ interface TimelineProps {
   myUid?: string;
   /** The day's resort: the hourly weather is Disneyland Resort's, so it's left off another resort's day */
   dayResort?: string;
+  /** What an item's dates mean for the day ("Closed until further notice") */
+  getNotice?: (item: DayItemRecord) => ItemNotice | null;
 }
 
 export default function Timeline({
@@ -169,6 +175,7 @@ export default function Timeline({
   members,
   myUid,
   dayResort,
+  getNotice,
 }: TimelineProps) {
   const { highlightedLand } = useAppStore();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -261,6 +268,7 @@ export default function Timeline({
           members={members}
           myUid={myUid}
           getWaitHint={getWaitHint}
+          getNotice={getNotice}
         />
 
         {/* Time slots */}
@@ -280,6 +288,7 @@ export default function Timeline({
             members={members}
             myUid={myUid}
             getWaitHint={getWaitHint}
+            getNotice={getNotice}
             weather={weatherFor(slot.time)}
           />
         ))}

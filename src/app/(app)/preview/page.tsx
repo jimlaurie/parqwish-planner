@@ -26,6 +26,7 @@ import { auth } from "@/lib/auth";
 import type { DayItemRecord } from "@/lib/db";
 import { DAY_ITEM_TYPE_ICONS } from "@shared/types/day-item";
 import { useShowSchedules } from "@/hooks/use-show-schedules";
+import { useItemNotice } from "@/hooks/use-item-availability";
 import { showtimeInSlot, slotMarks, type ShowSchedule } from "@/lib/showtimes";
 import { ShowtimeMarksContext, type ShowtimeDragHints } from "@/components/play/ShowtimeMarks";
 import PlayHeader from "@/components/play/PlayHeader";
@@ -85,6 +86,10 @@ export default function PreviewPage() {
     () => tripPoolItems.filter((p) => onDayResort(p.parkDataId, dayResort)),
     [tripPoolItems, dayResort]
   );
+
+  // What each item's dates mean for the day: it stays, with a warning if it isn't there
+  const noticeDays = useMemo(() => (selectedPlayDate ? [selectedPlayDate] : null), [selectedPlayDate]);
+  const getNotice = useItemNotice(noticeDays, [dayResort]);
 
   const [mobileTab, setMobileTab] = useState<MobileTab>("timeline");
   const [addModalVisible, setAddModalVisible] = useState(false);
@@ -401,6 +406,7 @@ export default function PreviewPage() {
             onScheduleReservation={handleScheduleReservation}
             onQuickSchedule={handleQuickSchedule}
             dayResort={dayResort}
+            getNotice={getNotice}
           />
         ) : (
           <PlayMobileLayout
@@ -420,6 +426,7 @@ export default function PreviewPage() {
             onScheduleReservation={handleScheduleReservation}
             onQuickSchedule={handleQuickSchedule}
             dayResort={dayResort}
+            getNotice={getNotice}
           />
         )}
 
@@ -490,6 +497,8 @@ export default function PreviewPage() {
         onClose={() => setAddModalVisible(false)}
         onAddFromCatalog={handleAddFromCatalog}
         plannedParkDataIds={plannedParkDataIds}
+        date={selectedPlayDate}
+        getNotice={getNotice}
         resortId={dayResort}
       />
     </DndContext>
